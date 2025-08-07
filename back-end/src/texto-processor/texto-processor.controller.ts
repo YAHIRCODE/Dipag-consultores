@@ -13,7 +13,7 @@ export class TextoProcessorController {
   constructor(private readonly textoProcessorService: TextoProcessorService) {}
 
   @Post('procesar')
-  @Roles('tecnico', 'admin')
+  @Roles('tecnico', 'supervisor')
   async procesarTexto(@Body('texto') texto: string) {
     const resultado =
       await this.textoProcessorService.procesarCadenaTexto(texto);
@@ -30,7 +30,7 @@ export class TextoProcessorController {
   }
 
   @Post('validar-datos')
-  @Roles('tecnico', 'admin')
+  @Roles('tecnico', 'supervisor')
   validarDatos(@Body() datos: DatosExtraidos) {
     const datosValidados =
       this.textoProcessorService.validarDatosCompletos(datos);

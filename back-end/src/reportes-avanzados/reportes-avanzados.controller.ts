@@ -12,7 +12,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 
 @Controller('reportes-avanzados')
 @UseGuards(AuthGuard('jwt'), RolesGuard)
-@Roles('admin')
+@Roles('supervisor')
 export class ReportesAvanzadosController {
   constructor(
     private readonly reportesAvanzadosService: ReportesAvanzadosService,

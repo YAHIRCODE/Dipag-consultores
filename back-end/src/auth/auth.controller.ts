@@ -25,4 +25,9 @@ export class AuthController {
 
     return this.authService.loginTecnico(body.nombre, body.expediente);
   }
+
+  @Post('/login-supervisor')
+  async loginSupervisor(@Body() body: { username: string; password: string }) {
+    return this.authService.loginsupervisor(body.username, body.password);
+  }
 }

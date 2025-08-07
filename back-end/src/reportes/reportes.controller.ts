@@ -17,11 +17,12 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Request, Response } from 'express';
 
 @UseGuards(AuthGuard('jwt'), RolesGuard)
-@Roles('admin') // Define roles that can access this controller
+@Roles('supervisor') // Define roles that can access this controller
 @Controller('reportes')
 export class ReportesController {
   reportesAvanzadosService: any;
   constructor(private readonly reportesService: ReportesService) {}
+
   @Post('create-reporte')
   create(@Body() data: Partial<Reporte>) {
     data.fecha_reporte = new Date();

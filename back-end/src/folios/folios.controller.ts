@@ -39,7 +39,7 @@ export class FoliosController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('admin', 'tecnico')
+  @Roles('supervisor', 'tecnico')
   @Get('/listar/:id')
   findOne(
     @Param('id', ParseIntPipe) id: number,

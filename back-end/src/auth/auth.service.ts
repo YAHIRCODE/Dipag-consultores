@@ -2,6 +2,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { JwtService } from '@nestjs/jwt'; // Importa el servicio JWT
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
@@ -13,16 +14,16 @@ export class AuthService {
   async loginAdmin(username: string, password: string) {
     const user = await this.usuariosService.findByUsername(username);
 
-    // console.log('Usuario encontrado:', user);
-    // console.log(' Password recibido:', password);
-    // console.log(' Password en base:', user?.password);
-    // console.log(' Rol:', user?.rol);
-
     if (!user) {
       throw new UnauthorizedException('Usuario no encontrado');
     }
 
     if (user.password !== password) {
+      throw new UnauthorizedException('Contraseña incorrecta');
+    }
+    const isPasswordMatching = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordMatching) {
       throw new UnauthorizedException('Contraseña incorrecta');
     }
 
@@ -34,6 +35,7 @@ export class AuthService {
       nombre: user.nombre,
       rol: user.rol,
     };
+
     const token = this.jwtService.sign(payload);
 
     return {
@@ -62,6 +64,35 @@ export class AuthService {
     return {
       accessToken: token,
       mensaje: `Bienvenido técnico ${user.nombre}`,
+    };
+  }
+
+  async loginsupervisor(username: string, password: string) {
+    const user = await this.usuariosService.findByUsername(username);
+
+    if (!user) {
+      throw new UnauthorizedException('Usuario no encontrado');
+    }
+
+    const isPasswordMatching = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordMatching) {
+      throw new UnauthorizedException('Contraseña incorrecta');
+    }
+
+    if (user.rol !== 'supervisor') {
+      throw new UnauthorizedException('No tiene permisos de supervisor');
+    }
+    const payload = {
+      sub: user.id_usuario,
+      nombre: user.nombre,
+      rol: user.rol,
+    };
+    const token = this.jwtService.sign(payload);
+
+    return {
+      accessToken: token,
+      mensaje: `Bienvenido supervisor ${user.nombre ?? 'desconocido'}`,
     };
   }
 }

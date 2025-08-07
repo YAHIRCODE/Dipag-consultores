@@ -194,7 +194,7 @@ export class ReportesService {
       const tiposProblema: { [key: string]: number } = {};
 
       reportes.forEach((r) => {
-        // ✅ VALIDACIÓN: Verificar que los valores no sean undefined/null
+        //  VALIDACIÓN: Verificar que los valores no sean undefined/null
         const empresa = r.empresa || 'Sin empresa';
         const tecnico = r.tecnico || 'Sin técnico';
         const problema = r.tipo_problema || 'Sin problema';
@@ -204,7 +204,7 @@ export class ReportesService {
         tiposProblema[problema] = (tiposProblema[problema] || 0) + 1;
       });
 
-      // ✅ VALIDACIÓN: Verificar que tenemos datos
+      //  VALIDACIÓN: Verificar que tenemos datos
       if (reportes.length === 0) {
         doc.fontSize(16).text('No hay datos para mostrar', { align: 'center' });
         doc.end();
@@ -253,7 +253,7 @@ export class ReportesService {
         const barWidth = 150;
 
         data.forEach(([label, value], index) => {
-          // ✅ VALIDACIÓN: Verificar que value sea un número válido
+          //  VALIDACIÓN: Verificar que value sea un número válido
           const safeValue = isNaN(value) ? 0 : value;
           const width = maxVal > 0 ? (safeValue / maxVal) * barWidth : 0;
 
@@ -293,7 +293,7 @@ export class ReportesService {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 3);
 
-      // ✅ VALIDACIÓN: Solo dibujar si hay datos
+      //  VALIDACIÓN: Solo dibujar si hay datos
       if (topTecnicos.length > 0) {
         drawBarChart('Top 3 Técnicos más Activos', topTecnicos, doc.x, doc.y);
       }
@@ -342,7 +342,7 @@ export class ReportesService {
               const startRadians = (startAngleDeg * Math.PI) / 180;
               const endRadians = (endAngleDeg * Math.PI) / 180;
 
-              // ✅ VALIDACIÓN: Verificar que los radianes son válidos
+              //  VALIDACIÓN: Verificar que los radianes son válidos
               if (!isNaN(startRadians) && !isNaN(endRadians)) {
                 doc.save();
                 doc.moveTo(pieX, pieY);

@@ -56,8 +56,8 @@ export class FoliosService {
   }
 
   async findAll(user: { id_usuario: number; rol: string }) {
-    if (user.rol === 'admin') {
-      // El admin puede ver todos los folios
+    if (user.rol === 'supervisor') {
+      // El supervisor puede ver todos los folios
       return this.folioRepo.find({ relations: ['usuario', 'empresa'] });
     }
 

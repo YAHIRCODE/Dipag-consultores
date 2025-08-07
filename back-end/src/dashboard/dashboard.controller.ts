@@ -16,25 +16,25 @@ export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('folios-centro-trabajo')
-  @Roles('admin', 'tecnico')
+  @Roles('supervisor', 'tecnico')
   getFoliosPorCentroTrabajo() {
     return this.dashboardService.getFoliosPorCentroTrabajo();
   }
 
   @Get('ultimos-folios')
-  @Roles('admin', 'tecnico')
+  @Roles('supervisor', 'tecnico')
   getUltimosFolios(@Query('limite', ParseIntPipe) limite?: number) {
     return this.dashboardService.getUltimosFolios(limite || 10);
   }
 
   @Get('estadisticas')
-  @Roles('admin')
+  @Roles('supervisor')
   getEstadisticas() {
     return this.dashboardService.getEstadisticasGenerales();
   }
 
   @Get('top-tecnicos')
-  @Roles('admin')
+  @Roles('supervisor')
   getTopTecnicos(@Query('limite', ParseIntPipe) limite?: number) {
     return this.dashboardService.getTopTecnicos(limite || 5);
   }
