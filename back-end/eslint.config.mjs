@@ -27,14 +27,15 @@ export default tseslint.config(
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/await-thenable': 'error',
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
-      "prettier/prettier": [// este se tiene que poner dentro de
-        "error",
+      'prettier/prettier': [// este se tiene que poner dentro de
+        'error',
         {
-          "endOfLine": "auto",
-  }
-]
+          endOfLine: 'auto',
+        },
+      ],
     },
   },
 );
