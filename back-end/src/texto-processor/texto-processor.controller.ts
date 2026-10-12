@@ -1,4 +1,5 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import { ProcesarTextoDto } from './dto/procesar-texto.dto';
 import {
   TextoProcessorService,
   DatosExtraidos,
@@ -6,17 +7,21 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { PermisosGuard } from '../common/guards/permisos.guard';
+import { RequierePermiso } from '../common/decorators/permiso.decorator';
 
 @Controller('texto-processor')
-@UseGuards(AuthGuard('jwt'), RolesGuard)
+@UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
+@RequierePermiso('captura')
 export class TextoProcessorController {
   constructor(private readonly textoProcessorService: TextoProcessorService) {}
 
   @Post('procesar')
   @Roles('tecnico', 'supervisor')
-  async procesarTexto(@Body('texto') texto: string) {
-    const resultado =
-      await this.textoProcessorService.procesarCadenaTexto(texto);
+  async procesarTexto(@Body() body: ProcesarTextoDto) {
+    const resultado = await this.textoProcessorService.procesarCadenaTexto(
+      body.texto,
+    );
     return {
       success: resultado.exito,
       datos: resultado.datos,

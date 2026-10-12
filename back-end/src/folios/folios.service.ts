@@ -1,8 +1,16 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Folio } from './folio.entity';
 import { Repository, In } from 'typeorm';
 import { OpcionMemoria } from '../opciones_memoria/opcion-memoria.entity';
+import { Usuario } from '../usuarios/usuario.entity';
+import { Empresa } from '../empresas/empresa.entity';
+import { CreateFolioDto } from './dto/create-folio.dto';
+import { UpdateFolioDto } from './dto/update-folio.dto';
 
 @Injectable()
 export class FoliosService {
@@ -12,6 +20,17 @@ export class FoliosService {
     @InjectRepository(OpcionMemoria)
     private opcionMemoriaRepo: Repository<OpcionMemoria>,
   ) {}
+
+  /** Crea un folio a partir del DTO; el dueño siempre es el usuario autenticado. */
+  crearParaUsuario(dto: CreateFolioDto, idUsuario: number) {
+    const { id_empresa, ...resto } = dto;
+    return this.create({
+      ...resto,
+      usuario: { id_usuario: idUsuario } as Usuario,
+      empresa:
+        id_empresa !== undefined ? ({ id_empresa } as Empresa) : undefined,
+    });
+  }
 
   async create(data: Partial<Folio> & { opciones_memoria?: number[] }) {
     // Extraer opciones_memoria del objeto data
@@ -46,7 +65,7 @@ export class FoliosService {
         campo_memoria: descripcionesMemoria,
       });
 
-      return this.folioRepo.findOne({
+      return this.folioRepo.findOneOrFail({
         where: { id_folio: folioGuardado.id_folio },
         relations: ['usuario', 'empresa', 'opcionesMemoria'],
       });
@@ -56,8 +75,8 @@ export class FoliosService {
   }
 
   async findAll(user: { id_usuario: number; rol: string }) {
-    if (user.rol === 'supervisor') {
-      // El supervisor puede ver todos los folios
+    if (user.rol !== 'tecnico') {
+      // Admin y supervisor ven todos los folios
       return this.folioRepo.find({ relations: ['usuario', 'empresa'] });
     }
 
@@ -75,7 +94,7 @@ export class FoliosService {
     });
 
     if (!folio) {
-      throw new Error('Folio no encontrado');
+      throw new NotFoundException('Folio no encontrado');
     }
 
     // Si es técnico y no es el dueño => error
@@ -83,43 +102,45 @@ export class FoliosService {
       user.rol === 'tecnico' &&
       folio.usuario.id_usuario !== user.id_usuario
     ) {
-      throw new UnauthorizedException('No puedes ver este folio');
+      throw new ForbiddenException('No puedes ver este folio');
     }
 
     return folio;
   }
 
-  async update(
-    id: number,
-    userId: number,
-    data: Partial<Folio> & { opciones_memoria?: number[] },
-  ) {
+  async update(id: number, userId: number, data: UpdateFolioDto) {
     const folio = await this.folioRepo.findOne({
       where: { id_folio: id },
       relations: ['usuario', 'opcionesMemoria'],
     });
 
     if (!folio) {
-      throw new Error('Folio no encontrado');
+      throw new NotFoundException('Folio no encontrado');
     }
 
     if (folio.usuario.id_usuario !== userId) {
-      throw new UnauthorizedException('No puedes modificar este folio');
+      throw new ForbiddenException('No puedes modificar este folio');
     }
 
+    const { opciones_memoria, id_empresa, ...cambios } = data;
+
     // Si se están actualizando las opciones de memoria
-    if (data.opciones_memoria) {
-      const opciones = await this.opcionMemoriaRepo.findByIds(
-        data.opciones_memoria,
-      );
+    if (opciones_memoria) {
+      const opciones = await this.opcionMemoriaRepo.find({
+        where: { id: In(opciones_memoria), activo: true },
+      });
       folio.opcionesMemoria = opciones;
 
       // Actualizar el campo_memoria con las descripciones concatenadas
-      data.campo_memoria = opciones.map((op) => op.descripcion).join(', ');
+      folio.campo_memoria = opciones.map((op) => op.descripcion).join(', ');
     }
 
-    // Actualizar el folio
-    Object.assign(folio, data);
+    if (id_empresa !== undefined) {
+      folio.empresa = { id_empresa } as Empresa;
+    }
+
+    // Solo se copian los campos permitidos por el DTO
+    Object.assign(folio, cambios);
     await this.folioRepo.save(folio);
 
     return this.findOne(id, {
@@ -135,7 +156,7 @@ export class FoliosService {
     });
 
     if (!folio || folio.usuario.id_usuario !== userId) {
-      throw new UnauthorizedException('No puedes eliminar este folio');
+      throw new ForbiddenException('No puedes eliminar este folio');
     }
     return this.folioRepo.delete(id);
   }

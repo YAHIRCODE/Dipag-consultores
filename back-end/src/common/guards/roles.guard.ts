@@ -24,7 +24,6 @@ export class RolesGuard implements CanActivate {
     const user = request.user;
 
     if (!user || !requiredRoles.includes(user.rol)) {
-      console.log('Usuario sin permiso o no autenticado:', user);
       throw new ForbiddenException(
         'No tienes permiso para acceder a esta ruta',
       );

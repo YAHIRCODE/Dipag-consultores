@@ -4,29 +4,35 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
   Put,
+  Request,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ReportesService } from './reportes.service';
-import { Reporte } from './reporte.entity';
+import { CreateReporteDto, UpdateReporteDto } from './dto/create-reporte.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { Request, Response } from 'express';
+import { PermisosGuard } from '../common/guards/permisos.guard';
+import { RequierePermiso } from '../common/decorators/permiso.decorator';
+import { Response } from 'express';
 
-@UseGuards(AuthGuard('jwt'), RolesGuard)
-@Roles('supervisor') // Define roles that can access this controller
+@UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
+@RequierePermiso('reportes')
+@Roles('supervisor', 'admin') // Define roles that can access this controller
 @Controller('reportes')
 export class ReportesController {
-  reportesAvanzadosService: any;
   constructor(private readonly reportesService: ReportesService) {}
 
   @Post('create-reporte')
-  create(@Body() data: Partial<Reporte>) {
-    data.fecha_reporte = new Date();
-    return this.reportesService.create(data);
+  create(
+    @Body() data: CreateReporteDto,
+    @Request() req: { user: { id_usuario: number } },
+  ) {
+    return this.reportesService.create(data, req.user.id_usuario);
   }
   @Get('/listas')
   findAll() {
@@ -34,22 +40,24 @@ export class ReportesController {
   }
 
   @Get('/listar/:id')
-  findOne(@Param('id') id: number) {
+  findOne(@Param('id', ParseIntPipe) id: number) {
     return this.reportesService.findOne(id);
   }
 
   @Put('/actualizar/:id')
-  update(@Body() data: Partial<Reporte>, @Param('id') id: number) {
+  update(
+    @Body() data: UpdateReporteDto,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.reportesService.update(id, data);
   }
 
   @Delete('/eliminar/:id')
-  remove(@Param('id') id: number) {
+  remove(@Param('id', ParseIntPipe) id: number) {
     return this.reportesService.remove(id);
   }
 
   @Get('general')
-  @Roles('admin')
   getGeneralReport() {
     return this.reportesService.generateGeneralReport();
   }

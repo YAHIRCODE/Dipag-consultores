@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Reporte } from './reporte.entity';
 import * as ExcelJS from 'exceljs';
 import { Response } from 'express';
+import { CreateReporteDto, UpdateReporteDto } from './dto/create-reporte.dto';
 import { Parser } from 'json2csv';
 import { Folio } from '../folios/folio.entity';
 import PDFDocument from 'pdfkit';
@@ -22,31 +23,40 @@ const CORPORATE_COLORS = {
 export class ReportesService {
   constructor(
     @InjectRepository(Reporte)
-    private empresaRepo: Repository<Reporte>,
+    private reporteRepo: Repository<Reporte>,
     @InjectRepository(Folio)
     private folioRepo: Repository<Folio>,
   ) {}
 
-  create(data: Partial<Reporte>) {
-    delete data.fecha_reporte;
-    const nuevoReporte = this.empresaRepo.create(data);
-    return this.empresaRepo.save(nuevoReporte);
+  create(data: CreateReporteDto, idUsuario: number) {
+    const { id_folio, ...resto } = data;
+    const nuevoReporte = this.reporteRepo.create({
+      ...resto,
+      folio: { id_folio },
+      usuario: { id_usuario: idUsuario },
+    });
+    return this.reporteRepo.save(nuevoReporte);
   }
 
   findAll() {
-    return this.empresaRepo.find();
+    return this.reporteRepo.find();
   }
 
   findOne(id: number) {
-    return this.empresaRepo.findOne({ where: { id_reporte: id } });
+    return this.reporteRepo.findOne({ where: { id_reporte: id } });
   }
 
-  update(id: number, data: Partial<Reporte>) {
-    return this.empresaRepo.update(id, data).then(() => this.findOne(id));
+  async update(id: number, data: UpdateReporteDto) {
+    if (Object.keys(data).length > 0) {
+      await this.reporteRepo.update(id, data);
+    }
+    const reporte = await this.findOne(id);
+    if (!reporte) throw new NotFoundException('Reporte no encontrado');
+    return reporte;
   }
 
   remove(id: number) {
-    return this.empresaRepo.delete(id);
+    return this.reporteRepo.delete(id);
   }
 
   async generateGeneralReport() {

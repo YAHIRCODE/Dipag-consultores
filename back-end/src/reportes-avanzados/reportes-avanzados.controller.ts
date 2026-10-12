@@ -9,10 +9,13 @@ import { ReportesAvanzadosService } from './reportes-avanzados.service';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { PermisosGuard } from '../common/guards/permisos.guard';
+import { RequierePermiso } from '../common/decorators/permiso.decorator';
 
 @Controller('reportes-avanzados')
-@UseGuards(AuthGuard('jwt'), RolesGuard)
-@Roles('supervisor')
+@UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
+@RequierePermiso('reportes_avanzados')
+@Roles('supervisor', 'admin')
 export class ReportesAvanzadosController {
   constructor(
     private readonly reportesAvanzadosService: ReportesAvanzadosService,

@@ -3,6 +3,10 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { JwtService } from '@nestjs/jwt'; // Importa el servicio JWT
 import * as bcrypt from 'bcrypt';
+import { Usuario } from '../usuarios/usuario.entity';
+import { permisosEfectivos } from '../common/permisos';
+
+const MAX_INTENTOS_FALLIDOS = 5;
 
 @Injectable()
 export class AuthService {
@@ -13,86 +17,88 @@ export class AuthService {
 
   async loginAdmin(username: string, password: string) {
     const user = await this.usuariosService.findByUsername(username);
-
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado');
-    }
-
-    if (user.password !== password) {
-      throw new UnauthorizedException('Contraseña incorrecta');
-    }
-    const isPasswordMatching = await bcrypt.compare(password, user.password);
-
-    if (!isPasswordMatching) {
-      throw new UnauthorizedException('Contraseña incorrecta');
-    }
-
-    if (user.rol !== 'admin') {
-      throw new UnauthorizedException('No tiene permisos de administrador');
-    }
-    const payload = {
-      sub: user.id_usuario,
-      nombre: user.nombre,
-      rol: user.rol,
-    };
-
-    const token = this.jwtService.sign(payload);
-
+    await this.validarCredenciales(user, password, 'admin');
     return {
-      accessToken: token,
-      mensaje: `Bienvenido admin ${user.nombre ?? 'desconocido'}`,
+      accessToken: this.firmarToken(user!),
+      mensaje: this.mensajeBienvenida('admin', user!),
+      permisos: permisosEfectivos(user!.rol, user!.permisos),
     };
   }
 
-  async loginTecnico(nombre: string, expediente: string) {
+  async loginTecnico(nombre: string, expediente: string, password: string) {
     const user = await this.usuariosService.findByNombreExpedienteIp(
       nombre,
       expediente,
     );
-
-    if (!user || user.rol !== 'tecnico') {
-      throw new UnauthorizedException(
-        'Técnico no encontrado o datos incorrectos',
-      );
-    }
-    const payload = {
-      sub: user.id_usuario,
-      nombre: user.nombre,
-      rol: user.rol,
-    };
-    const token = this.jwtService.sign(payload);
+    await this.validarCredenciales(user, password, 'tecnico');
     return {
-      accessToken: token,
-      mensaje: `Bienvenido técnico ${user.nombre}`,
+      accessToken: this.firmarToken(user!),
+      mensaje: this.mensajeBienvenida('técnico', user!),
+      permisos: permisosEfectivos(user!.rol, user!.permisos),
     };
   }
 
   async loginsupervisor(username: string, password: string) {
     const user = await this.usuariosService.findByUsername(username);
+    await this.validarCredenciales(user, password, 'supervisor');
+    return {
+      accessToken: this.firmarToken(user!),
+      mensaje: this.mensajeBienvenida('supervisor', user!),
+      permisos: permisosEfectivos(user!.rol, user!.permisos),
+    };
+  }
 
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado');
+  /**
+   * Comprueba rol y contraseña de un usuario ya buscado (admin, supervisor o técnico).
+   * Cuenta los intentos fallidos y bloquea la cuenta al llegar a MAX_INTENTOS_FALLIDOS.
+   * Siempre responde el mismo mensaje para no revelar si el usuario existe o
+   * si el fallo fue la contraseña o el rol.
+   */
+  private async validarCredenciales(
+    user: Usuario | null,
+    password: string,
+    rolEsperado: Usuario['rol'],
+  ): Promise<void> {
+    const credencialesIncorrectas = new UnauthorizedException(
+      'Credenciales incorrectas, intenta de nuevo',
+    );
+
+    if (!user || user.rol !== rolEsperado || !user.password) {
+      throw credencialesIncorrectas;
     }
 
-    const isPasswordMatching = await bcrypt.compare(password, user.password);
-
-    if (!isPasswordMatching) {
-      throw new UnauthorizedException('Contraseña incorrecta');
+    const coincide = await bcrypt.compare(password, user.password);
+    if (!coincide) {
+      await this.usuariosService.registrarFallo(user, MAX_INTENTOS_FALLIDOS);
+      throw credencialesIncorrectas;
     }
 
-    if (user.rol !== 'supervisor') {
-      throw new UnauthorizedException('No tiene permisos de supervisor');
+    this.verificarCuentaActiva(user);
+    await this.usuariosService.registrarAcceso(user.id_usuario);
+  }
+
+  /** Ej.: "Bienvenido técnico Luis Pérez (expediente E1234)". Sin expediente, solo el nombre. */
+  private mensajeBienvenida(rol: string, user: Usuario) {
+    const nombre = user.nombre ?? 'desconocido';
+    const expediente = user.expediente
+      ? ` (expediente ${user.expediente})`
+      : '';
+    return `Bienvenido ${rol} ${nombre}${expediente}`;
+  }
+
+  private verificarCuentaActiva(user: Usuario) {
+    if (!user.activo || user.bloqueado) {
+      throw new UnauthorizedException(
+        'Cuenta desactivada o bloqueada, contacta al administrador',
+      );
     }
-    const payload = {
+  }
+
+  private firmarToken(user: Usuario) {
+    return this.jwtService.sign({
       sub: user.id_usuario,
       nombre: user.nombre,
       rol: user.rol,
-    };
-    const token = this.jwtService.sign(payload);
-
-    return {
-      accessToken: token,
-      mensaje: `Bienvenido supervisor ${user.nombre ?? 'desconocido'}`,
-    };
+    });
   }
 }

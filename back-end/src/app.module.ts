@@ -4,13 +4,14 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { ReportesModule } from './reportes/reportes.module';
 import { EmpresasModule } from './empresas/empresas.module';
 import { FoliosModule } from './folios/folios.module';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import * as Joi from 'joi';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtCustomModule } from './jwt/jwt.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportesAvanzadosModule } from './reportes-avanzados/reportes-avanzados.module';
 import { TextoProcessorModule } from './texto-processor/texto-processor.module';
-import { CadenaTexto } from './cadenas-texto/cadena-texto.entity';
+import { ConfiguracionModule } from './configuracion/configuracion.module';
 
 @Module({
   imports: [
@@ -20,23 +21,39 @@ import { CadenaTexto } from './cadenas-texto/cadena-texto.entity';
     EmpresasModule,
     ReportesModule,
     JwtCustomModule,
-    CadenaTexto,
+    // Si falta una variable obligatoria la app no arranca (en vez de usar valores por defecto inseguros)
     ConfigModule.forRoot({
       isGlobal: true,
+      validationSchema: Joi.object({
+        PORT: Joi.number().default(3000),
+        DB_HOST: Joi.string().required(),
+        DB_PORT: Joi.number().default(3306),
+        DB_USERNAME: Joi.string().required(),
+        DB_PASSWORD: Joi.string().allow('').required(),
+        DB_NAME: Joi.string().required(),
+        JWT_SECRET: Joi.string().min(32).required(),
+        JWT_EXPIRES_IN: Joi.string().default('1d'),
+        CORS_ORIGIN: Joi.string().default('http://localhost:5173'),
+        TRUST_PROXY: Joi.number().default(0),
+      }),
     }),
-    TypeOrmModule.forRoot({
-      type: 'mysql',
-      host: process.env.DB_HOST,
-      port: parseInt(process.env.DB_PORT ?? '3306'),
-      username: process.env.DB_USERNAME,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      entities: [__dirname + '/**/*.entity{.ts,.js}'],
-      synchronize: false, // Set to false in production
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'mysql',
+        host: config.get<string>('DB_HOST'),
+        port: config.get<number>('DB_PORT'),
+        username: config.get<string>('DB_USERNAME'),
+        password: config.get<string>('DB_PASSWORD'),
+        database: config.get<string>('DB_NAME'),
+        entities: [__dirname + '/**/*.entity{.ts,.js}'],
+        synchronize: false,
+      }),
     }),
     DashboardModule,
     ReportesAvanzadosModule,
     TextoProcessorModule,
+    ConfiguracionModule,
   ],
   controllers: [],
   providers: [],

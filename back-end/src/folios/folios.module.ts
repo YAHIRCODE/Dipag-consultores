@@ -4,7 +4,7 @@ import { FoliosService } from './folios.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Folio } from './folio.entity';
 import { OpcionMemoria } from '../opciones_memoria/opcion-memoria.entity';
-import { TextoProcessorModule } from 'src/texto-processor/texto-processor.module';
+import { TextoProcessorModule } from '../texto-processor/texto-processor.module';
 
 @Module({
   imports: [

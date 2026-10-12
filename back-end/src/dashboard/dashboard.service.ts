@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThanOrEqual } from 'typeorm';
 import { Folio } from '../folios/folio.entity';
+import { ConfiguracionService } from '../configuracion/configuracion.service';
 
 // Interfaces para tipado
 export interface FoliosPorCentroRaw {
@@ -41,9 +42,12 @@ export interface TopTecnicoResponse {
 
 @Injectable()
 export class DashboardService {
+  private readonly logger = new Logger(DashboardService.name);
+
   constructor(
     @InjectRepository(Folio)
     private folioRepo: Repository<Folio>,
+    private configuracionService: ConfiguracionService,
   ) {}
 
   // Datos para gráfico de pastel - Folios por centro de trabajo
@@ -65,14 +69,17 @@ export class DashboardService {
         data: result.map((r) => parseInt(r.total)),
         porcentajes: result.map((r) => parseFloat(r.porcentaje).toFixed(2)),
       };
-    } catch {
+    } catch (error) {
+      this.logger.error('Error en getFoliosPorCentroTrabajo', error);
       return { labels: [], data: [], porcentajes: [] };
     }
   }
 
   // Últimos X folios del día
-  async getUltimosFolios(limite: number = 10): Promise<Folio[]> {
+  async getUltimosFolios(limite?: number): Promise<Folio[]> {
     try {
+      const cantidad =
+        limite ?? (await this.configuracionService.getLimiteFolios());
       const hoy = new Date();
       hoy.setHours(0, 0, 0, 0);
 
@@ -81,10 +88,11 @@ export class DashboardService {
           fecha_creacion: MoreThanOrEqual(hoy),
         },
         order: { fecha_creacion: 'DESC' },
-        take: limite,
+        take: cantidad,
         relations: ['usuario', 'empresa'],
       });
-    } catch {
+    } catch (error) {
+      this.logger.error('Error en getUltimosFolios', error);
       return [];
     }
   }
@@ -117,7 +125,8 @@ export class DashboardService {
             ? ((foliosFinalizados / totalFolios) * 100).toFixed(2)
             : '0',
       };
-    } catch {
+    } catch (error) {
+      this.logger.error('Error en getEstadisticasGenerales', error);
       return {
         totalFolios: 0,
         foliosHoy: 0,
@@ -156,7 +165,8 @@ export class DashboardService {
           100
         ).toFixed(2),
       }));
-    } catch {
+    } catch (error) {
+      this.logger.error('Error en getTopTecnicos', error);
       return [];
     }
   }

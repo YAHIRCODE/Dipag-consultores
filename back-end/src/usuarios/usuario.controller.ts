@@ -2,14 +2,17 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseIntPipe,
   Post,
   Put,
+  Request,
   UseGuards,
 } from '@nestjs/common';
-import { Usuario } from './usuario.entity';
+import { CreateUsuarioDto } from './dto/create-usuario.dto';
+import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { UsuariosService } from './usuarios.service';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -22,7 +25,7 @@ export class UsuarioController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('admin')
   @Post()
-  create(@Body() data: Partial<Usuario>) {
+  create(@Body() data: CreateUsuarioDto) {
     return this.usuariosService.create(data);
   }
 
@@ -36,7 +39,14 @@ export class UsuarioController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('admin', 'tecnico', 'supervisor')
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user: { id_usuario: number; rol: string } },
+  ) {
+    // Solo el admin puede consultar a otros usuarios; los demás, únicamente el suyo
+    if (req.user.rol !== 'admin' && req.user.id_usuario !== id) {
+      throw new ForbiddenException('No puedes ver este usuario');
+    }
     return this.usuariosService.findOne(id);
   }
 
@@ -45,7 +55,7 @@ export class UsuarioController {
   @Put(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() data: Partial<Usuario>,
+    @Body() data: UpdateUsuarioDto,
   ) {
     return this.usuariosService.update(id, data);
   }

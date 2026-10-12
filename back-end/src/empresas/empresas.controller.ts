@@ -10,7 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { EmpresasService } from './empresas.service';
-import { Empresa } from './empresa.entity';
+import { CreateEmpresaDto } from './dto/create-empresa.dto';
+import { UpdateEmpresaDto } from './dto/update-empresa.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -21,7 +22,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 export class EmpresasController {
   constructor(private readonly empresasService: EmpresasService) {}
   @Post('/create-empresa')
-  create(@Body() data: Partial<Empresa>) {
+  create(@Body() data: CreateEmpresaDto) {
     return this.empresasService.create(data);
   }
   @Get('/listar')
@@ -37,7 +38,7 @@ export class EmpresasController {
   @Put('/actualizar/:id')
   update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() data: Partial<Empresa>,
+    @Body() data: UpdateEmpresaDto,
   ) {
     return this.empresasService.update(id, data);
   }

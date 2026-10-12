@@ -32,6 +32,26 @@ interface ReporteFechaRaw {
   centros_atendidos: string;
 }
 
+interface DetalleFolioRaw {
+  folio: string;
+  zona: string;
+  geo_cliente: string;
+  geo_terminal: string;
+  fecha: string;
+  estado: string;
+  empresa: string | null;
+}
+
+export interface DetalleFolioTecnico {
+  folio: string;
+  zona: string;
+  geo_cliente: string;
+  geo_terminal: string;
+  fecha: string;
+  estado: string;
+  empresa: string;
+}
+
 @Injectable()
 export class ReportesAvanzadosService {
   constructor(
@@ -161,20 +181,19 @@ export class ReportesAvanzadosService {
     }));
   }
 
+  // NIVEL 4: Folios atendidos por un técnico
+  // La zona es el centro de trabajo; geo cliente y geo terminal son las ubicaciones
+  // capturadas en el folio (la distancia contra la posición del técnico la calcula otro módulo).
   async detallesFoliosPorTecnico(
     tecnicoId: number,
-  ): Promise<
-    Array<{ folio: string; fecha: string; estado: string; empresa: string }>
-  > {
-    const folios: Array<{
-      folio: string;
-      fecha: string;
-      estado: string;
-      empresa: string | null;
-    }> = await this.folioRepo
+  ): Promise<DetalleFolioTecnico[]> {
+    const folios: DetalleFolioRaw[] = await this.folioRepo
       .createQueryBuilder('f')
       .leftJoin('f.empresa', 'e')
       .select('f.folio_codigo', 'folio')
+      .addSelect('f.centro_trabajo', 'zona')
+      .addSelect('f.ubicacion_domicilio', 'geo_cliente')
+      .addSelect('f.ubicacion_terminal', 'geo_terminal')
       .addSelect('f.fecha_creacion', 'fecha')
       .addSelect('f.status', 'estado')
       .addSelect('e.nombre', 'empresa')
@@ -184,6 +203,9 @@ export class ReportesAvanzadosService {
 
     return folios.map((f) => ({
       folio: f.folio,
+      zona: f.zona,
+      geo_cliente: f.geo_cliente,
+      geo_terminal: f.geo_terminal,
       fecha: f.fecha,
       estado: f.estado,
       empresa: f.empresa ? f.empresa : 'Sin empresa',

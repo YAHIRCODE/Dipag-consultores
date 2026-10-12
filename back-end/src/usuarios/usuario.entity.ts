@@ -20,7 +20,7 @@ export class Usuario {
   @Column({ nullable: true })
   username: string;
 
-  @Column({ nullable: true })
+  @Column({ nullable: true, select: false })
   password: string;
 
   @Column({ nullable: true })
@@ -44,6 +44,10 @@ export class Usuario {
 
   @Column({ nullable: true })
   email: string;
+
+  // Permisos asignados por el admin. null = los que correspondan a su rol
+  @Column({ type: 'json', nullable: true })
+  permisos: string[] | null;
 
   @Column({ default: true })
   activo: boolean;
