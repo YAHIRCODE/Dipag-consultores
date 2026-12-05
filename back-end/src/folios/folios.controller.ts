@@ -51,6 +51,15 @@ export class FoliosController {
     return this.foliosService.crearParaUsuario(data, req.user.id_usuario);
   }
 
+  // Empresas y casillas que necesita el formulario de captura
+  @UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
+  @Roles('admin', 'supervisor', 'tecnico')
+  @RequierePermiso('captura')
+  @Get('/catalogos')
+  catalogos() {
+    return this.foliosService.getCatalogos();
+  }
+
   @UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
   @Roles('admin', 'supervisor', 'tecnico')
   @RequierePermiso('folios')
@@ -67,7 +76,7 @@ export class FoliosController {
     @Param('id', ParseIntPipe) id: number,
     @Request() req: { user: { id_usuario: number; rol: string } },
   ) {
-    return this.foliosService.findOne(id, req.user); // req.user
+    return this.foliosService.findDetalle(id, req.user);
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)

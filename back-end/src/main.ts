@@ -14,13 +14,25 @@ async function bootstrap() {
     credentials: true,
   });
   app.use(helmet.default());
-  app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
+  app.use(
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: Number(process.env.RATE_LIMIT_MAX ?? 100),
+    }),
+  );
   // Límite mucho más estricto en los login para frenar la fuerza bruta
   app.use(
-    ['/login-admin', '/login-supervisor', '/login-tecnico'],
+    [
+      '/login-admin',
+      '/login-supervisor',
+      '/login-tecnico',
+      '/acceso-ip/registrar',
+    ],
     rateLimit({
       windowMs: 15 * 60 * 1000,
       limit: 10,
+      // Solo cuentan los intentos fallidos
+      skipSuccessfulRequests: true,
       message: {
         statusCode: 429,
         message: 'Demasiados intentos, espera 15 minutos',
@@ -36,6 +48,9 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(process.env.PORT ?? 3000);
+  const puerto = process.env.PORT ?? 3000;
+  // Con HOST=127.0.0.1 solo se llega a la API a través del proxy
+  if (process.env.HOST) await app.listen(puerto, process.env.HOST);
+  else await app.listen(puerto);
 }
 void bootstrap();

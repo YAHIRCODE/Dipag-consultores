@@ -16,6 +16,12 @@ const trim = ({ value }: { value: unknown }) =>
 
 // El técnico dueño del folio sale del token, nunca del cuerpo de la petición
 export class CreateFolioDto {
+  // Cadena pegada por el técnico; se guarda en su propia tabla
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  texto_original?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(50)

@@ -31,9 +31,9 @@ export class CreateUsuarioDto {
   @Transform(trim)
   nombre: string;
 
-  // Obligatorio para admin y supervisor (entran con usuario y contraseña)
+  // Obligatorio para el admin (entra con usuario y contraseña)
   @ValidateIf(
-    (o: CreateUsuarioDto) => o.rol !== 'tecnico' || o.username !== undefined,
+    (o: CreateUsuarioDto) => o.rol === 'admin' || o.username !== undefined,
   )
   @IsString()
   @MinLength(3)
@@ -41,16 +41,18 @@ export class CreateUsuarioDto {
   @Transform(trim)
   username?: string;
 
-  // Todos los roles entran con contraseña.
-  // bcrypt solo lee los primeros 72 bytes, por eso el máximo
+  // Obligatoria para el admin. bcrypt solo lee los primeros 72 bytes
+  @ValidateIf(
+    (o: CreateUsuarioDto) => o.rol === 'admin' || o.password !== undefined,
+  )
   @IsString()
   @MinLength(8)
   @MaxLength(72)
-  password: string;
+  password?: string;
 
-  // Obligatorio para técnicos (entran con nombre, expediente y contraseña)
+  // Obligatorio para técnico y supervisor (se registran con nombre y expediente)
   @ValidateIf(
-    (o: CreateUsuarioDto) => o.rol === 'tecnico' || o.expediente !== undefined,
+    (o: CreateUsuarioDto) => o.rol !== 'admin' || o.expediente !== undefined,
   )
   @IsString()
   @IsNotEmpty()

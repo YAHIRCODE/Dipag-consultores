@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
   Request,
   Res,
   UseGuards,
@@ -63,8 +64,14 @@ export class ReportesController {
   }
 
   @Get('exportar/excel')
-  async exportExcel(@Res() res: Response) {
-    return this.reportesService.exportarExcel(res);
+  async exportExcel(
+    @Res() res: Response,
+    @Query('columnas') columnas?: string,
+  ) {
+    return this.reportesService.exportarExcel(
+      res,
+      columnas ? String(columnas).split(',') : undefined,
+    );
   }
 
   // reportes.controller.ts

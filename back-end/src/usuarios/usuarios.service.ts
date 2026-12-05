@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Usuario } from './usuario.entity';
@@ -18,14 +23,35 @@ export class UsuariosService {
     return bcrypt.hash(password, 10);
   }
 
+  /** El login busca por usuario, o por nombre y expediente: no pueden repetirse. */
+  private async exigirUnico(
+    d: { username?: string; nombre?: string; expediente?: string },
+    idPropio?: number,
+  ) {
+    const condiciones = [
+      ...(d.username ? [{ username: d.username }] : []),
+      ...(d.expediente ? [{ expediente: d.expediente }] : []),
+    ];
+    for (const where of condiciones) {
+      const otro = await this.usuarioRepo.findOne({ where });
+      if (otro && otro.id_usuario !== idPropio) {
+        throw new ConflictException('Ese usuario o expediente ya existe');
+      }
+    }
+  }
+
   async create(data: CreateUsuarioDto) {
+    await this.exigirUnico(data);
     // El DTO trae id_empresa; la entidad espera la relación empresa
     const { id_empresa, ...resto } = data;
     const nuevo = this.usuarioRepo.create({
       ...resto,
       ...(id_empresa !== undefined && { empresa: { id_empresa } }),
     });
-    nuevo.password = await this.hashPassword(data.password);
+    // Solo el admin necesita contraseña; los demás pueden entrar por IP
+    if (data.password) {
+      nuevo.password = await this.hashPassword(data.password);
+    }
     const guardado = await this.usuarioRepo.save(nuevo);
     // Se vuelve a leer para no devolver el hash (password es select: false)
     return this.findOne(guardado.id_usuario);
@@ -68,6 +94,21 @@ export class UsuariosService {
     });
   }
 
+  /** Usuario ligado a un equipo. Nunca devuelve administradores. */
+  async findByIp(ip: string) {
+    if (!ip) return null;
+    return this.usuarioRepo.findOne({
+      where: [
+        { ip, rol: 'tecnico' },
+        { ip, rol: 'supervisor' },
+      ],
+    });
+  }
+
+  async ligarIp(id: number, ip: string) {
+    await this.usuarioRepo.update(id, { ip });
+  }
+
   async findByNombreExpedienteIp(nombre: string, expediente: string) {
     // TypeORM ignora las condiciones con undefined: sin esta guarda devolvería el primer usuario de la tabla
     if (!nombre || !expediente) return null;
@@ -79,7 +120,7 @@ export class UsuariosService {
       .getOne();
   }
   async findAll() {
-    return this.usuarioRepo.find();
+    return this.usuarioRepo.find({ relations: ['empresa'] });
   }
   async findOne(id: number) {
     return this.usuarioRepo.findOne({ where: { id_usuario: id } });
@@ -87,9 +128,15 @@ export class UsuariosService {
 
   async update(id: number, data: UpdateUsuarioDto) {
     const { id_empresa, ...resto } = data;
+    if (data.nombre === null || data.rol === null) {
+      throw new BadRequestException('Nombre y rol son obligatorios');
+    }
+    await this.exigirUnico(data, id);
     const cambios: Partial<Usuario> = {
       ...resto,
-      ...(id_empresa !== undefined && { empresa: { id_empresa } as Empresa }),
+      ...(id_empresa !== undefined && {
+        empresa: (id_empresa ? { id_empresa } : null) as Empresa,
+      }),
     };
     if (cambios.password) {
       cambios.password = await this.hashPassword(cambios.password);

@@ -35,6 +35,11 @@ import { ConfiguracionModule } from './configuracion/configuracion.module';
         JWT_EXPIRES_IN: Joi.string().default('1d'),
         CORS_ORIGIN: Joi.string().default('http://localhost:5173'),
         TRUST_PROXY: Joi.number().default(0),
+        RATE_LIMIT_MAX: Joi.number().default(100),
+        // 'Z' si el servidor MySQL guarda en UTC; 'local' si usa la hora del equipo
+        // '1' activa el acceso por IP para técnico y supervisor
+        ACCESO_POR_IP: Joi.string().valid('0', '1').default('0'),
+        DB_TIMEZONE: Joi.string().default('local'),
       }),
     }),
     TypeOrmModule.forRootAsync({
@@ -47,6 +52,7 @@ import { ConfiguracionModule } from './configuracion/configuracion.module';
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
+        timezone: config.get<string>('DB_TIMEZONE'),
         synchronize: false,
       }),
     }),

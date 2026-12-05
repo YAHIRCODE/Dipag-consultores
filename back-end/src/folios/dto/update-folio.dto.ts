@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
@@ -26,7 +27,7 @@ export class UpdateFolioDto {
   @Transform(trim)
   tipo_problema?: string;
 
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsIn(STATUS_FOLIO)
   status?: (typeof STATUS_FOLIO)[number];
 

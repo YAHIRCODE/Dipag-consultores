@@ -7,7 +7,9 @@ describe('TextoProcessorController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TextoProcessorController],
-    }).compile();
+    })
+      .useMocker(() => ({}))
+      .compile();
 
     controller = module.get<TextoProcessorController>(TextoProcessorController);
   });

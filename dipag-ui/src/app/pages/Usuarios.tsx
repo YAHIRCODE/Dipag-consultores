@@ -1,0 +1,165 @@
+import { useState, type FormEvent } from 'react';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Chip } from '../../components/ui/Chip';
+import { FormField, INPUT_BASE } from '../../components/ui/FormField';
+import { Modal } from '../../components/ui/Modal';
+import { get, send } from '../api';
+import { Aviso, Persona, Tabla, Tarjeta, Titulo, useDatos } from '../ui';
+import { ROLES, type Empresa, type Rol, type Usuario } from '../types';
+
+interface Catalogo { permisos: string[]; porRol: Record<Rol, string[]> }
+const NOMBRES: Record<string, string> = { dashboard: 'Panel', folios: 'Folios', captura: 'Captura', reportes: 'Reporte general', reportes_avanzados: 'Reportes por niveles' };
+
+function Formulario({ usuario, catalogo, empresas, onClose, onGuardado }: {
+  usuario: Usuario | null;
+  catalogo: Catalogo;
+  empresas: Empresa[];
+  onClose: () => void;
+  onGuardado: (nombre: string) => void;
+}) {
+  const [d, setD] = useState({
+    nombre: usuario?.nombre ?? '',
+    rol: usuario?.rol ?? ('tecnico' as Rol),
+    username: usuario?.username ?? '',
+    expediente: usuario?.expediente ?? '',
+    telefono: usuario?.telefono ?? '',
+    password: '',
+    id_empresa: String(usuario?.empresa?.id_empresa ?? ''),
+    activo: usuario?.activo ?? true,
+  });
+  const [permisos, setPermisos] = useState(usuario?.permisos ?? catalogo.porRol[usuario?.rol ?? 'tecnico']);
+  const [error, setError] = useState<string | null>(null);
+  const [tocados, setTocados] = useState(false);
+  const esAdmin = d.rol === 'admin';
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    const cuerpo = {
+      nombre: d.nombre,
+      rol: d.rol,
+      activo: d.activo,
+      ...(tocados && { permisos }),
+      ...(esAdmin ? { username: d.username } : { expediente: d.expediente }),
+      // Al editar, null borra el dato; al crear, se omite
+      ...((d.telefono || usuario) && { telefono: d.telefono || null }),
+      ...(d.password && { password: d.password }),
+      ...((d.id_empresa || usuario) && { id_empresa: d.id_empresa ? Number(d.id_empresa) : null }),
+    };
+    try {
+      if (usuario) await send('PUT', `/usuario/${usuario.id_usuario}`, cuerpo);
+      else await send('POST', '/usuario', cuerpo);
+      onGuardado(d.nombre);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const campo = (k: 'nombre' | 'username' | 'expediente' | 'telefono' | 'password', etiqueta: string, extra: object = {}) => (
+    <FormField id={`u-${k}`} label={etiqueta}>
+      <input id={`u-${k}`} className={INPUT_BASE} value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} {...extra} />
+    </FormField>
+  );
+
+  return (
+    <Modal title={usuario ? 'Editar usuario' : 'Nuevo usuario'} onClose={onClose}>
+      <form onSubmit={(e) => void guardar(e)} className="space-y-3">
+        {campo('nombre', 'Nombre', { required: true })}
+        <FormField id="u-rol" label="Rol">
+          <select id="u-rol" className={INPUT_BASE} value={d.rol} onChange={(e) => { const rol = e.target.value as Rol; setD({ ...d, rol }); setPermisos(catalogo.porRol[rol]); setTocados(Boolean(usuario)); }}>
+            {Object.entries(ROLES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </FormField>
+        {esAdmin ? campo('username', 'Usuario', { required: true, minLength: 3 }) : campo('expediente', 'Expediente', { required: true })}
+        {campo('password', esAdmin && !usuario ? 'Contraseña' : usuario ? 'Nueva contraseña (opcional)' : 'Contraseña (opcional: entra por IP)', { type: 'password', minLength: 8, required: esAdmin && !usuario, autoComplete: 'new-password' })}
+        {campo('telefono', 'Teléfono')}
+        <FormField id="u-emp" label="Empresa">
+          <select id="u-emp" className={INPUT_BASE} value={d.id_empresa} onChange={(e) => setD({ ...d, id_empresa: e.target.value })}>
+            <option value="">Sin empresa</option>
+            {empresas.map((x) => <option key={x.id_empresa} value={x.id_empresa}>{x.nombre}</option>)}
+          </select>
+        </FormField>
+        <div>
+          <p className="mb-1 text-xs font-semibold">Permisos de acceso</p>
+          {d.rol === 'admin' ? (
+            <p className="text-xs text-slate-500">El administrador tiene todos.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {catalogo.permisos.map((p) => (
+                <Chip key={p} label={NOMBRES[p] ?? p} selected={permisos.includes(p)} onClick={() => { setTocados(true); setPermisos((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p])); }} />
+              ))}
+            </div>
+          )}
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Acceso habilitado
+        </label>
+        <Aviso error={error} />
+        <Button variant="primary" type="submit">Guardar</Button>
+      </form>
+    </Modal>
+  );
+}
+
+export function Usuarios({ onAviso }: { onAviso: (m: string) => void }) {
+  const { datos, error, recargar } = useDatos(async () => {
+    const [usuarios, catalogo, empresas] = await Promise.all([get<Usuario[]>('/usuario'), get<Catalogo>('/permisos'), get<Empresa[]>('/empresa/listar')]);
+    return { usuarios, catalogo, empresas };
+  });
+  const [editando, setEditando] = useState<Usuario | 'nuevo' | null>(null);
+
+  const liberar = async (u: Usuario) => {
+    try {
+      await send('PUT', `/usuario/${u.id_usuario}`, { ip: null });
+      onAviso(`Equipo de ${u.nombre} liberado.`);
+      recargar();
+    } catch (e) {
+      onAviso((e as Error).message);
+    }
+  };
+
+  const desbloquear = async (u: Usuario) => {
+    try {
+      await send('PUT', `/usuario/${u.id_usuario}`, { bloqueado: false });
+      onAviso(`${u.nombre} desbloqueado.`);
+      recargar();
+    } catch (e) {
+      onAviso((e as Error).message);
+    }
+  };
+
+  return (
+    <>
+      <Titulo texto="Usuarios y permisos" sub="Quién entra, desde qué equipo y qué puede ver">
+        <Button size="sm" variant="primary" disabled={!datos} onClick={() => setEditando('nuevo')}>Nuevo usuario</Button>
+      </Titulo>
+      <Aviso error={error} onReintentar={recargar} />
+      <Tarjeta>
+        <Tabla
+          columnas={['Nombre', 'Rol', 'Usuario / expediente', 'Equipo (IP)', 'Acceso', '']}
+          filas={datos?.usuarios.map((u) => [
+            <Persona nombre={u.nombre} />,
+            ROLES[u.rol],
+            u.rol === 'admin' ? u.username : u.expediente,
+            u.ip ?? '—',
+            <Badge tone={u.bloqueado ? 'rose' : u.activo ? 'emerald' : 'neutral'}>{u.bloqueado ? 'Bloqueado' : u.activo ? 'Activo' : 'Suspendido'}</Badge>,
+            <div className="flex gap-1.5">
+              <Button size="sm" onClick={() => setEditando(u)}>Editar</Button>
+              {u.ip && <Button size="sm" onClick={() => void liberar(u)}>Liberar equipo</Button>}
+              {u.bloqueado && <Button size="sm" onClick={() => void desbloquear(u)}>Desbloquear</Button>}
+            </div>,
+          ]) ?? null}
+        />
+      </Tarjeta>
+      {editando && datos && (
+        <Formulario
+          usuario={editando === 'nuevo' ? null : editando}
+          catalogo={datos.catalogo}
+          empresas={datos.empresas}
+          onClose={() => setEditando(null)}
+          onGuardado={(n) => { setEditando(null); onAviso(`Usuario ${n} guardado.`); recargar(); }}
+        />
+      )}
+    </>
+  );
+}

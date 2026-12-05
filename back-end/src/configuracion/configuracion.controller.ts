@@ -4,6 +4,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { ConfiguracionService } from './configuracion.service';
 import { UpdateLimiteFoliosDto } from './dto/update-limite-folios.dto';
+import { UpdateRadioZonaDto } from './dto/update-radio-zona.dto';
 
 @Controller('configuracion')
 @UseGuards(AuthGuard('jwt'), RolesGuard)
@@ -23,6 +24,20 @@ export class ConfiguracionController {
   async setLimiteFolios(@Body() body: UpdateLimiteFoliosDto) {
     return {
       valor: await this.configuracionService.setLimiteFolios(body.valor),
+    };
+  }
+
+  @Get('radio-zona')
+  @Roles('admin', 'supervisor', 'tecnico')
+  async getRadioZona() {
+    return { valor: await this.configuracionService.getRadioZona() };
+  }
+
+  @Put('radio-zona')
+  @Roles('admin')
+  async setRadioZona(@Body() body: UpdateRadioZonaDto) {
+    return {
+      valor: await this.configuracionService.setRadioZona(body.valor),
     };
   }
 }

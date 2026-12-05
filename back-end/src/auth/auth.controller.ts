@@ -4,13 +4,21 @@ import {
   Post,
   Get,
   Body,
+  Ip,
+  NotFoundException,
   Request,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { RegistrarEquipoDto } from './dto/registrar-equipo.dto';
 import { LoginTecnicoDto } from './dto/login-tecnico.dto';
+
+// Solo es fiable si la API sabe la IP real de cada equipo (ver README de la demo)
+const ipHabilitada = () => process.env.ACCESO_POR_IP === '1';
+const normalizarIp = (ip: string) =>
+  ip === '::1' ? '127.0.0.1' : ip.replace(/^::ffff:/, '');
 
 @Controller('')
 export class AuthController {
@@ -40,5 +48,24 @@ export class AuthController {
   @Post('/login-supervisor')
   async loginSupervisor(@Body() body: LoginDto) {
     return this.authService.loginsupervisor(body.username, body.password);
+  }
+
+  @Post('/acceso-ip')
+  async accesoPorIp(@Ip() ip: string) {
+    if (!ipHabilitada()) return { disponible: false };
+    return {
+      disponible: true,
+      ...(await this.authService.accesoPorIp(normalizarIp(ip))),
+    };
+  }
+
+  @Post('/acceso-ip/registrar')
+  async registrarEquipo(@Body() body: RegistrarEquipoDto, @Ip() ip: string) {
+    if (!ipHabilitada()) throw new NotFoundException();
+    return this.authService.registrarEquipo(
+      body.nombre,
+      body.expediente,
+      normalizarIp(ip),
+    );
   }
 }

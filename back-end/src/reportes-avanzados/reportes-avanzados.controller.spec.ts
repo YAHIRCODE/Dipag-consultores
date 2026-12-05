@@ -7,7 +7,9 @@ describe('ReportesAvanzadosController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ReportesAvanzadosController],
-    }).compile();
+    })
+      .useMocker(() => ({}))
+      .compile();
 
     controller = module.get<ReportesAvanzadosController>(
       ReportesAvanzadosController,

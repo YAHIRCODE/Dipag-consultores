@@ -84,13 +84,13 @@ export class ReportesService {
     }));
   }
 
-  async exportarExcel(response: Response) {
+  async exportarExcel(response: Response, columnas?: string[]) {
     const data = await this.generateGeneralReport();
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Reporte General');
 
     // RECOMENDACIÓN: Columnas actualizadas y consistentes con otros formatos.
-    worksheet.columns = [
+    const definiciones = [
       { header: 'Expediente', key: 'expediente', width: 15 },
       { header: 'Técnico', key: 'tecnico', width: 25 },
       { header: 'Folio', key: 'folio', width: 15 },
@@ -102,6 +102,9 @@ export class ReportesService {
       { header: 'Tipo de Problema', key: 'tipo_problema', width: 30 },
       { header: 'Campo de Memoria', key: 'campo_memoria', width: 40 },
     ];
+    // Se asignan una sola vez: reasignarlas deja cabeceras de la asignación anterior
+    const elegidas = definiciones.filter((c) => columnas?.includes(c.key));
+    worksheet.columns = elegidas.length ? elegidas : definiciones;
 
     worksheet.addRows(data);
     const headerRow = worksheet.getRow(1);

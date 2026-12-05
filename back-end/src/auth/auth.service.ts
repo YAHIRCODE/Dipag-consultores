@@ -1,5 +1,9 @@
 // auth/auth.service.ts
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { JwtService } from '@nestjs/jwt'; // Importa el servicio JWT
 import * as bcrypt from 'bcrypt';
@@ -45,6 +49,48 @@ export class AuthService {
       accessToken: this.firmarToken(user!),
       mensaje: this.mensajeBienvenida('supervisor', user!),
       permisos: permisosEfectivos(user!.rol, user!.permisos),
+    };
+  }
+
+  // Acceso por IP (técnico y supervisor). El administrador siempre usa contraseña.
+
+  /** Entra sin pedir datos si el equipo ya está registrado. */
+  async accesoPorIp(ip: string) {
+    const user = await this.usuariosService.findByIp(ip);
+    if (!user) return { registrado: false as const };
+    this.verificarCuentaActiva(user);
+    return this.sesionPorIp(user);
+  }
+
+  /** Primera vez: con nombre y expediente se liga el equipo al usuario. */
+  async registrarEquipo(nombre: string, expediente: string, ip: string) {
+    const user = await this.usuariosService.findByNombreExpedienteIp(
+      nombre,
+      expediente,
+    );
+    if (!user || user.rol === 'admin' || (user.ip && user.ip !== ip)) {
+      throw new UnauthorizedException(
+        'No se pudo registrar. Revisa los datos o pide al administrador que libere tu equipo',
+      );
+    }
+    this.verificarCuentaActiva(user);
+    const dueno = await this.usuariosService.findByIp(ip);
+    if (dueno && dueno.id_usuario !== user.id_usuario) {
+      throw new ConflictException(
+        'Este equipo ya está registrado a otro usuario. El administrador puede liberarlo',
+      );
+    }
+    await this.usuariosService.ligarIp(user.id_usuario, ip);
+    return this.sesionPorIp(user);
+  }
+
+  private async sesionPorIp(user: Usuario) {
+    await this.usuariosService.registrarAcceso(user.id_usuario);
+    const rol = user.rol === 'tecnico' ? 'técnico' : user.rol;
+    return {
+      registrado: true as const,
+      accessToken: this.firmarToken(user),
+      mensaje: this.mensajeBienvenida(rol, user),
     };
   }
 

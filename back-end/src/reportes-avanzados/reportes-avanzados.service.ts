@@ -1,214 +1,137 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import {
+  FindOptionsWhere,
+  IsNull,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { Folio } from '../folios/folio.entity';
+import { ConfiguracionService } from '../configuracion/configuracion.service';
+import { calificar, distanciaMetros } from '../common/geo';
 
-interface ReporteCentroTrabajoRaw {
-  centro_trabajo: string;
-  total_empresas: string;
-  total_tecnicos: string;
-  total_folios: string;
-  folios_finalizados: string;
-}
-interface ReporteEmpresaRaw {
-  expediente_empresa: string;
-  compania: string;
-  total_dia: string;
-  porcentaje_dia: string;
-}
+export type Periodo = 'hoy' | 'todo';
 
-interface ReporteTecnicoRaw {
-  expediente_tecnico: string;
-  nombre_tecnico: string;
-  folio: string;
-  fecha: string;
-  calificador: string;
-}
-
-interface ReporteFechaRaw {
-  fecha: string;
-  total_folios: string;
-  tecnicos_activos: string;
-  centros_atendidos: string;
-}
-
-interface DetalleFolioRaw {
-  folio: string;
-  zona: string;
-  geo_cliente: string;
-  geo_terminal: string;
-  fecha: string;
-  estado: string;
-  empresa: string | null;
-}
-
-export interface DetalleFolioTecnico {
-  folio: string;
-  zona: string;
-  geo_cliente: string;
-  geo_terminal: string;
-  fecha: string;
-  estado: string;
-  empresa: string;
-}
+const porcentaje = (parte: number, total: number) =>
+  total > 0 ? Number(((parte / total) * 100).toFixed(2)) : 0;
 
 @Injectable()
 export class ReportesAvanzadosService {
   constructor(
     @InjectRepository(Folio)
     private folioRepo: Repository<Folio>,
+    private configuracionService: ConfiguracionService,
   ) {}
 
-  // NIVEL 1: Reporte por Centro de Trabajo
-
-  async reportePorCentroTrabajo() {
-    const result: ReporteCentroTrabajoRaw[] = await this.folioRepo
-      .createQueryBuilder('f')
-      .select('f.centro_trabajo', 'centro_trabajo')
-      .addSelect('COUNT(DISTINCT f.id_empresa)', 'total_empresas')
-      .addSelect('COUNT(DISTINCT f.id_usuario)', 'total_tecnicos')
-      .addSelect('COUNT(*)', 'total_folios')
-      .addSelect(
-        "COUNT(CASE WHEN f.status = 'finalizado' THEN 1 END)",
-        'folios_finalizados',
-      )
-      .groupBy('f.centro_trabajo')
-      .getRawMany();
-
-    return result.map((r) => ({
-      centro_trabajo: r.centro_trabajo,
-      total_empresas: parseInt(r.total_empresas),
-      total_tecnicos: parseInt(r.total_tecnicos),
-      total_folios: parseInt(r.total_folios),
-      folios_finalizados: parseInt(r.folios_finalizados),
-      porcentaje_completado:
-        parseInt(r.total_folios) > 0
-          ? (
-              (parseInt(r.folios_finalizados) / parseInt(r.total_folios)) *
-              100
-            ).toFixed(2)
-          : '0',
-    }));
+  private folios(periodo: Periodo, where: FindOptionsWhere<Folio> = {}) {
+    const inicio = new Date();
+    inicio.setHours(0, 0, 0, 0);
+    return this.folioRepo.find({
+      where: {
+        ...where,
+        ...(periodo === 'hoy' && { fecha_creacion: MoreThanOrEqual(inicio) }),
+      },
+      relations: ['usuario', 'empresa'],
+      order: { fecha_creacion: 'DESC' },
+    });
   }
 
-  // NIVEL 2: Reporte por Empresa (filtrado por centro de trabajo)
-  async reportePorEmpresa(centroTrabajo: string) {
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-
-    const result: ReporteEmpresaRaw[] = await this.folioRepo
-      .createQueryBuilder('f')
-      .leftJoin('f.empresa', 'e')
-      .select('e.expediente', 'expediente_empresa')
-      .addSelect('e.nombre', 'compania')
-      .addSelect('COUNT(*)', 'total_dia')
-      .addSelect(
-        'COUNT(*) * 100.0 / (SELECT COUNT(*) FROM folios WHERE centro_trabajo = :centro AND DATE(fecha_creacion) = DATE(:hoy))',
-        'porcentaje_dia',
-      )
-      .where('f.centro_trabajo = :centro', { centro: centroTrabajo })
-      .andWhere('DATE(f.fecha_creacion) = DATE(:hoy)', { hoy })
-      .groupBy('e.id_empresa')
-      .setParameter('centro', centroTrabajo)
-      .setParameter('hoy', hoy)
-      .getRawMany();
-
-    return result.map((r) => ({
-      expediente: r.expediente_empresa || 'N/A',
-      compania: r.compania || 'Sin nombre',
-      porcentaje_del_dia: r.porcentaje_dia
-        ? parseFloat(r.porcentaje_dia).toFixed(2) + '%'
-        : '0%',
-      total_del_dia: parseInt(r.total_dia) || 0,
-    }));
+  private agrupar<K>(folios: Folio[], clave: (f: Folio) => K) {
+    const grupos = new Map<K, Folio[]>();
+    for (const f of folios) {
+      const k = clave(f);
+      grupos.set(k, [...(grupos.get(k) ?? []), f]);
+    }
+    return [...grupos.entries()].sort((a, b) => b[1].length - a[1].length);
   }
 
-  // NIVEL 3: Reporte por Técnico (filtrado por empresa)
-  async reportePorTecnico(empresaId: number) {
-    const result: ReporteTecnicoRaw[] = await this.folioRepo
-      .createQueryBuilder('f')
-      .leftJoin('f.usuario', 'u')
-      .select('u.expediente', 'expediente_tecnico')
-      .addSelect('u.nombre', 'nombre_tecnico')
-      .addSelect('f.folio_codigo', 'folio')
-      .addSelect('f.fecha_creacion', 'fecha')
-      .addSelect(
-        `CASE 
-        WHEN LENGTH(f.ubicacion_tecnico) > 10 
-        THEN 'Técnico fuera de Zona, uso de app de geolocalización'
-        ELSE 'Dentro de zona'
-      END`,
-        'calificador',
-      )
-      .where('f.id_empresa = :empresaId', { empresaId })
-      .orderBy('f.fecha_creacion', 'DESC')
-      .getRawMany();
-
-    // Formatear el resultado antes de retornarlo
-    return result.map((r) => ({
-      expediente_tecnico: r.expediente_tecnico,
-      nombre_tecnico: r.nombre_tecnico,
-      folio: r.folio,
-      fecha: r.fecha,
-      calificador: r.calificador,
-    }));
+  // id 0 representa a los folios sin empresa
+  private deEmpresa(id: number): FindOptionsWhere<Folio> {
+    return { empresa: id ? { id_empresa: id } : IsNull() };
   }
 
-  // Método reportePorFecha corregido
-  async reportePorFecha(fechaInicio: Date, fechaFin: Date) {
-    const result: ReporteFechaRaw[] = await this.folioRepo
-      .createQueryBuilder('f')
-      .leftJoin('f.usuario', 'u')
-      .leftJoin('f.empresa', 'e')
-      .select('DATE(f.fecha_creacion)', 'fecha')
-      .addSelect('COUNT(*)', 'total_folios')
-      .addSelect('COUNT(DISTINCT f.id_usuario)', 'tecnicos_activos')
-      .addSelect('COUNT(DISTINCT f.centro_trabajo)', 'centros_atendidos')
-      .where('f.fecha_creacion BETWEEN :inicio AND :fin', {
-        inicio: fechaInicio,
-        fin: fechaFin,
-      })
-      .groupBy('DATE(f.fecha_creacion)')
-      .orderBy('fecha', 'ASC')
-      .getRawMany();
-
-    // Formatear el resultado
-    return result.map((r) => ({
-      fecha: r.fecha,
-      total_folios: parseInt(r.total_folios),
-      tecnicos_activos: parseInt(r.tecnicos_activos),
-      centros_atendidos: parseInt(r.centros_atendidos),
-    }));
+  // NIVEL 1: folios por centro de trabajo
+  async reportePorCentroTrabajo(periodo: Periodo) {
+    const folios = await this.folios(periodo);
+    // MySQL no distingue mayúsculas al filtrar, así que al agrupar tampoco
+    return this.agrupar(folios, (f) => f.centro_trabajo.toLowerCase()).map(
+      ([, lista]) => ({
+        centro_trabajo: lista[0].centro_trabajo,
+        total_folios: lista.length,
+        porcentaje: porcentaje(lista.length, folios.length),
+      }),
+    );
   }
 
-  // NIVEL 4: Folios atendidos por un técnico
-  // La zona es el centro de trabajo; geo cliente y geo terminal son las ubicaciones
-  // capturadas en el folio (la distancia contra la posición del técnico la calcula otro módulo).
+  // NIVEL 2: compañías atendidas en un centro de trabajo
+  async reportePorEmpresa(centro: string, periodo: Periodo) {
+    const folios = await this.folios(periodo, { centro_trabajo: centro });
+    return this.agrupar(folios, (f) => f.empresa?.id_empresa ?? 0).map(
+      ([id_empresa, lista]) => ({
+        id_empresa,
+        expediente: lista[0].empresa?.expediente ?? 'N/A',
+        compania: lista[0].empresa?.nombre ?? 'Sin empresa',
+        porcentaje: porcentaje(lista.length, folios.length),
+        total: lista.length,
+      }),
+    );
+  }
+
+  // NIVEL 3: técnicos de una compañía, con calificador por georreferencia
+  async reportePorTecnico(
+    empresaId: number,
+    periodo: Periodo,
+    centro?: string,
+  ) {
+    const radio = await this.configuracionService.getRadioZona();
+    const folios = await this.folios(periodo, {
+      ...this.deEmpresa(empresaId),
+      ...(centro && { centro_trabajo: centro }),
+    });
+    return folios.map((f) => {
+      const distancia = distanciaMetros(
+        f.ubicacion_tecnico,
+        f.ubicacion_domicilio,
+      );
+      return {
+        id_folio: f.id_folio,
+        id_usuario: f.usuario?.id_usuario,
+        expediente: f.usuario?.expediente ?? 'N/A',
+        nombre: f.usuario?.nombre ?? 'Sin nombre',
+        folio: f.folio_codigo || `FOL-${f.id_folio}`,
+        fecha: f.fecha_creacion,
+        distancia_metros: distancia,
+        calificador: calificar(distancia, radio),
+      };
+    });
+  }
+
+  // NIVEL 4: folios de un técnico con sus distancias
   async detallesFoliosPorTecnico(
     tecnicoId: number,
-  ): Promise<DetalleFolioTecnico[]> {
-    const folios: DetalleFolioRaw[] = await this.folioRepo
-      .createQueryBuilder('f')
-      .leftJoin('f.empresa', 'e')
-      .select('f.folio_codigo', 'folio')
-      .addSelect('f.centro_trabajo', 'zona')
-      .addSelect('f.ubicacion_domicilio', 'geo_cliente')
-      .addSelect('f.ubicacion_terminal', 'geo_terminal')
-      .addSelect('f.fecha_creacion', 'fecha')
-      .addSelect('f.status', 'estado')
-      .addSelect('e.nombre', 'empresa')
-      .where('f.id_usuario = :tecnicoId', { tecnicoId })
-      .orderBy('f.fecha_creacion', 'DESC')
-      .getRawMany();
-
+    periodo: Periodo,
+    centro?: string,
+    empresaId?: number,
+  ) {
+    const folios = await this.folios(periodo, {
+      usuario: { id_usuario: tecnicoId },
+      ...(centro && { centro_trabajo: centro }),
+      ...(empresaId !== undefined && this.deEmpresa(empresaId)),
+    });
     return folios.map((f) => ({
-      folio: f.folio,
-      zona: f.zona,
-      geo_cliente: f.geo_cliente,
-      geo_terminal: f.geo_terminal,
-      fecha: f.fecha,
-      estado: f.estado,
-      empresa: f.empresa ? f.empresa : 'Sin empresa',
+      id_folio: f.id_folio,
+      folio: f.folio_codigo || `FOL-${f.id_folio}`,
+      zona: f.centro_trabajo,
+      geo_cliente: f.ubicacion_domicilio,
+      geo_terminal: f.ubicacion_terminal,
+      distancia_cliente_metros: distanciaMetros(
+        f.ubicacion_tecnico,
+        f.ubicacion_domicilio,
+      ),
+      distancia_terminal_metros: distanciaMetros(
+        f.ubicacion_tecnico,
+        f.ubicacion_terminal,
+      ),
     }));
   }
 }

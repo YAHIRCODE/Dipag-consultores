@@ -31,6 +31,93 @@ export interface ResultadoProcesamiento {
   sugerencias: string[];
 }
 
+const CAMPOS_EXTRAIBLES = [
+  'expediente',
+  'empresa',
+  'nombreTecnico',
+  'telefonoTecnico',
+  'folio',
+  'telefonoCliente',
+  'centroTrabajo',
+  'ubicacionDomicilio',
+  'ubicacionTerminal',
+  'ubicacionTecnico',
+] as const;
+
+export type CampoExtraible = (typeof CAMPOS_EXTRAIBLES)[number];
+export type CamposExtraidos = Partial<Record<CampoExtraible, string>>;
+
+/**
+ * Etiquetas aceptadas para cada campo, en minúsculas y sin acentos.
+ */
+const ETIQUETAS: Record<CampoExtraible, string[]> = {
+  expediente: [
+    'expediente',
+    'expediente tecnico',
+    'no expediente',
+    'exp',
+    'exp.',
+    'expte',
+    'expte.',
+  ],
+  nombreTecnico: ['tecnico', 'nombre tecnico', 'nombre del tecnico', 'nombre'],
+  telefonoTecnico: [
+    'telefono tecnico',
+    'telefono del tecnico',
+    'tel tecnico',
+    'tel. tecnico',
+    'celular tecnico',
+    'cel tecnico',
+  ],
+  empresa: ['empresa', 'compania', 'company'],
+  folio: ['folio', 'no folio', 'no. folio', 'numero de folio'],
+  telefonoCliente: [
+    'telefono cliente',
+    'telefono del cliente',
+    'tel cliente',
+    'tel. cliente',
+    'celular cliente',
+    'cel cliente',
+    'telefono',
+    'tel',
+    'tel.',
+  ],
+  centroTrabajo: ['centro de trabajo', 'centro trabajo', 'sucursal'],
+  ubicacionDomicilio: [
+    'ubicacion domicilio',
+    'ubicacion del domicilio',
+    'domicilio',
+    'direccion',
+  ],
+  ubicacionTerminal: [
+    'ubicacion terminal',
+    'ubicacion de la terminal',
+    'terminal',
+  ],
+  ubicacionTecnico: ['ubicacion tecnico', 'ubicacion del tecnico'],
+};
+
+const ALIAS_A_CAMPO = new Map<string, CampoExtraible>(
+  (Object.entries(ETIQUETAS) as [CampoExtraible, string[]][]).flatMap(
+    ([campo, alias]) =>
+      alias.map((a) => [a, campo] as [string, CampoExtraible]),
+  ),
+);
+
+// La alternativa más larga va primero, para que "telefono tecnico" gane a
+// "telefono" y "ubicacion tecnico" gane a "tecnico".
+const PATRON_ETIQUETAS = new RegExp(
+  '(^|[^a-z0-9])(' +
+    [...ALIAS_A_CAMPO.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map((a) =>
+        a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'),
+      )
+      .join('|') +
+    ')\\s*:',
+  'g',
+);
+
 @Injectable()
 export class TextoProcessorService {
   private readonly logger = new Logger(TextoProcessorService.name);
@@ -45,7 +132,11 @@ export class TextoProcessorService {
   ) {}
 
   /**
-   * Procesa una cadena de texto y extrae información relevante
+   * Procesa una cadena de texto y extrae información relevante.
+   *
+   * Primero lee el formato "Etiqueta: valor" (una o varias etiquetas por
+   * línea). Solo si el texto no trae ninguna etiqueta conocida se intenta
+   * extraer con patrones sobre texto libre.
    */
   async procesarCadenaTexto(texto: string): Promise<ResultadoProcesamiento> {
     this.logger.log('Iniciando procesamiento de texto');
@@ -55,177 +146,30 @@ export class TextoProcessorService {
     const datos: DatosExtraidos = {
       textoOriginal: texto,
       confianza: 0,
+      ...this.extraerCampos(texto),
     };
 
-    // Normalizar texto para mejor procesamiento
-    const textoNormalizado = this.normalizarTexto(texto);
-
-    // Patrones de expresiones regulares mejorados
-    const patrones = {
-      // Expedientes con diferentes formatos
-      expediente: [
-        /(?:expediente|exp\.?|expte\.?)[:\s]*([A-Z]{1,3}[-]?\d{4,6})/i,
-        /\b(EXP\d{4,6})\b/i,
-        /\b([A-Z]{2,3}\d{4,6})\b/,
-      ],
-
-      // Folios con múltiples formatos
-      folio: [
-        /(?:folio|fol\.?)[:\s]*([A-Z0-9-]+)/i,
-        /\b(FOL[-]?\d{4}[-]?\d{3,4})\b/i,
-        /\b(F\d{5,8})\b/i,
-      ],
-
-      // Teléfonos con validación
-      telefono: /(?:tel[éefono]*\.?|cel[ular]*\.?)[:\s]*([\d\s\-().]+)/gi,
-      // Empresa con mejor captura
-      empresa: [
-        /(?:empresa|compañía|company|cía\.?)[:\s]*([^,\n]{2,50})/i,
-        /(?:cliente|negocio)[:\s]*([^,\n]{2,50})/i,
-      ],
-
-      // Centro de trabajo expandido
-      centroTrabajo: [
-        /(?:centro\s+de\s+trabajo|sucursal|oficina|sede|ubicación)[:\s]*([^,\n]{2,50})/i,
-        /(?:plaza|tienda|local)[:\s]*([^,\n]{2,50})/i,
-      ],
-
-      // Nombre del técnico mejorado
-      nombreTecnico: [
-        /(?:técnico|tecnico|atendió|atiende|responsable)[:\s]*([A-Za-záéíóúñÑ\s]{3,50})(?:[,\n.]|$)/i,
-        /(?:ing\.?|ingeniero)[:\s]*([A-Za-záéíóúñÑ\s]{3,50})(?:[,\n.]|$)/i,
-      ],
-
-      // Ubicaciones con más contexto
-      ubicacionDomicilio: [
-        /(?:domicilio|dirección|direccion|dir\.?)[:\s]*([^,\n]{5,100})/i,
-        /(?:calle|avenida|av\.?)[:\s]*([^,\n]{5,100})/i,
-      ],
-
-      ubicacionTerminal: [
-        /(?:terminal|equipo|dispositivo)[:\s]*(?:ubicado\s+en\s+)?([^,\n]{3,100})/i,
-        /(?:caja|punto\s+de\s+venta|pdv)[:\s]*([^,\n]{3,100})/i,
-      ],
-
-      ubicacionTecnico: [
-        /(?:técnico\s+en|ubicación\s+técnico|posición)[:\s]*([^,\n]{3,100})/i,
-        /(?:zona|área|región)[:\s]*([^,\n]{3,100})/i,
-      ],
-    };
-
-    // Extraer datos con patrones mejorados
-    let confianzaTotal = 0;
-    let camposEncontrados = 0;
-
-    // Procesar expediente
-    const expedienteEncontrado = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.expediente,
-    );
-    if (expedienteEncontrado) {
-      datos.expediente = expedienteEncontrado.toUpperCase();
-      confianzaTotal += 15;
-      camposEncontrados++;
-    }
-
-    // Procesar folio
-    const folioEncontrado = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.folio,
-    );
-    if (folioEncontrado) {
-      datos.folio = folioEncontrado.toUpperCase();
-      confianzaTotal += 15;
-      camposEncontrados++;
-    } else {
+    if (!datos.folio) {
       advertencias.push('No se encontró un folio en el texto');
       sugerencias.push('Considere generar un folio automático');
     }
 
-    // Procesar teléfonos
-    const telefonos = this.extraerTelefonos(
-      textoNormalizado,
-      patrones.telefono,
-    );
-    if (telefonos.length > 0) {
-      datos.telefonoCliente = telefonos[0];
-      confianzaTotal += 10;
-      camposEncontrados++;
-
-      if (telefonos.length > 1) {
-        datos.telefonoTecnico = telefonos[1];
-        confianzaTotal += 5;
-      }
-    } else {
+    if (!datos.telefonoCliente && !datos.telefonoTecnico) {
       advertencias.push('No se encontraron teléfonos válidos');
     }
-
-    // Procesar empresa
-    const empresaEncontrada = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.empresa,
-    );
-    if (empresaEncontrada) {
-      datos.empresa = this.limpiarTexto(empresaEncontrada);
-      confianzaTotal += 10;
-      camposEncontrados++;
+    for (const campo of ['telefonoCliente', 'telefonoTecnico'] as const) {
+      const telefono = datos[campo];
+      if (telefono && !this.validarTelefono(telefono)) {
+        advertencias.push(
+          `El teléfono "${telefono}" no tiene 10 dígitos; revíselo antes de guardar`,
+        );
+      }
     }
 
-    // Procesar centro de trabajo
-    const centroEncontrado = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.centroTrabajo,
+    const camposEncontrados = CAMPOS_EXTRAIBLES.filter((c) => datos[c]).length;
+    datos.confianza = Math.round(
+      (camposEncontrados / CAMPOS_EXTRAIBLES.length) * 100,
     );
-    if (centroEncontrado) {
-      datos.centroTrabajo = this.limpiarTexto(centroEncontrado);
-      confianzaTotal += 10;
-      camposEncontrados++;
-    }
-
-    // Procesar nombre del técnico
-    const tecnicoEncontrado = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.nombreTecnico,
-    );
-    if (tecnicoEncontrado) {
-      datos.nombreTecnico = this.limpiarNombre(tecnicoEncontrado);
-      confianzaTotal += 10;
-      camposEncontrados++;
-    }
-
-    // Procesar ubicaciones
-    const ubicacionDomicilio = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.ubicacionDomicilio,
-    );
-    if (ubicacionDomicilio) {
-      datos.ubicacionDomicilio = this.limpiarTexto(ubicacionDomicilio);
-      confianzaTotal += 10;
-      camposEncontrados++;
-    }
-
-    const ubicacionTerminal = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.ubicacionTerminal,
-    );
-    if (ubicacionTerminal) {
-      datos.ubicacionTerminal = this.limpiarTexto(ubicacionTerminal);
-      confianzaTotal += 10;
-      camposEncontrados++;
-    }
-
-    const ubicacionTecnico = this.buscarConPatrones(
-      textoNormalizado,
-      patrones.ubicacionTecnico,
-    );
-    if (ubicacionTecnico) {
-      datos.ubicacionTecnico = this.limpiarTexto(ubicacionTecnico);
-      confianzaTotal += 10;
-      camposEncontrados++;
-    }
-
-    // Calcular confianza basada en campos encontrados
-    datos.confianza = Math.min(confianzaTotal, 100);
 
     // Validar y enriquecer datos con la base de datos
     await this.validarYEnriquecerDatos(datos, advertencias, sugerencias);
@@ -252,6 +196,127 @@ export class TextoProcessorService {
       advertencias,
       sugerencias,
     };
+  }
+
+  /**
+   * Extrae los campos de la cadena sin consultar la base de datos.
+   * Los teléfonos válidos se devuelven como 10 dígitos.
+   */
+  extraerCampos(texto: string): CamposExtraidos {
+    const crudos = this.extraerPorEtiquetas(texto);
+    const fuente =
+      Object.keys(crudos).length > 0 ? crudos : this.extraerConPatrones(texto);
+
+    const campos: CamposExtraidos = {};
+    for (const campo of CAMPOS_EXTRAIBLES) {
+      const valor = fuente[campo] ? this.limpiarValor(fuente[campo]) : '';
+      if (!valor) continue;
+
+      switch (campo) {
+        case 'expediente':
+        case 'folio':
+          campos[campo] = valor.toUpperCase();
+          break;
+        case 'telefonoCliente':
+        case 'telefonoTecnico': {
+          const limpio = this.limpiarTelefono(valor);
+          campos[campo] = this.validarTelefono(limpio) ? limpio : valor;
+          break;
+        }
+        case 'nombreTecnico':
+          campos[campo] = this.limpiarNombre(valor);
+          break;
+        default:
+          campos[campo] = valor;
+      }
+    }
+    return campos;
+  }
+
+  /**
+   * Lee el formato "Etiqueta: valor". Cada valor termina donde empieza la
+   * siguiente etiqueta o en el salto de línea, lo que ocurra primero, así
+   * que funciona con una etiqueta por línea o con varias en la misma línea.
+   */
+  private extraerPorEtiquetas(texto: string): CamposExtraidos {
+    // Misma longitud que el original: las posiciones sirven para ambos.
+    const plano = this.quitarAcentosMismaLongitud(texto).toLowerCase();
+
+    const encontrados: {
+      campo: CampoExtraible;
+      inicioEtiqueta: number;
+      inicioValor: number;
+    }[] = [];
+    let match: RegExpExecArray | null;
+    PATRON_ETIQUETAS.lastIndex = 0;
+    while ((match = PATRON_ETIQUETAS.exec(plano)) !== null) {
+      const alias = match[2].replace(/\s+/g, ' ');
+      const campo = ALIAS_A_CAMPO.get(alias);
+      if (!campo) continue;
+      encontrados.push({
+        campo,
+        inicioEtiqueta: match.index + match[1].length,
+        inicioValor: match.index + match[0].length,
+      });
+    }
+
+    const resultado: CamposExtraidos = {};
+    encontrados.forEach((actual, i) => {
+      const fin =
+        i + 1 < encontrados.length
+          ? encontrados[i + 1].inicioEtiqueta
+          : texto.length;
+      const valor = texto.slice(actual.inicioValor, fin).split(/\r?\n/)[0];
+      // Si una etiqueta se repite, se queda la primera que traiga valor.
+      if (!resultado[actual.campo] && this.limpiarValor(valor)) {
+        resultado[actual.campo] = valor;
+      }
+    });
+    return resultado;
+  }
+
+  /**
+   * Respaldo para texto libre sin etiquetas.
+   */
+  private extraerConPatrones(texto: string): CamposExtraidos {
+    const textoNormalizado = this.normalizarTexto(texto);
+    const resultado: CamposExtraidos = {};
+
+    const patrones: Partial<Record<CampoExtraible, RegExp[]>> = {
+      expediente: [
+        /(?:expediente|exp\.?|expte\.?)[:\s]*([A-Z]{1,3}[-]?\d{3,6})/i,
+        /\b(EXP\d{4,6})\b/i,
+      ],
+      folio: [
+        /(?:folio|fol\.?)[:\s]*([A-Z0-9-]+)/i,
+        /\b(FOL[-]?\d{4}[-]?\d{3,4})\b/i,
+      ],
+      empresa: [/(?:empresa|compania|company|cia\.?)[:\s]*([^,\n]{2,50})/i],
+      centroTrabajo: [
+        /(?:centro\s+de\s+trabajo|sucursal|oficina|sede)[:\s]*([^,\n]{2,50})/i,
+      ],
+      nombreTecnico: [
+        /(?:tecnico|atendio|atiende|responsable)[:\s]*([A-Za-z\s]{3,50})(?:[,\n.]|$)/i,
+      ],
+      ubicacionDomicilio: [
+        /(?:domicilio|direccion|dir\.?)[:\s]*([^\n]{5,100})/i,
+      ],
+      ubicacionTerminal: [/(?:terminal|equipo)[:\s]*([^\n]{3,100})/i],
+    };
+
+    for (const campo of Object.keys(patrones) as CampoExtraible[]) {
+      const valor = this.buscarConPatrones(textoNormalizado, patrones[campo]!);
+      if (valor) resultado[campo] = valor;
+    }
+
+    const telefonos = this.extraerTelefonos(
+      textoNormalizado,
+      /(?:tel[efono]*\.?|cel[ular]*\.?)[^\d\n]{0,20}([\d\s\-().]{10,})/gi,
+    );
+    if (telefonos[0]) resultado.telefonoCliente = telefonos[0];
+    if (telefonos[1]) resultado.telefonoTecnico = telefonos[1];
+
+    return resultado;
   }
 
   /**
@@ -452,8 +517,29 @@ export class TextoProcessorService {
     return texto
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '') // Remover acentos
-      .replace(/\s+/g, ' ') // Normalizar espacios
+      .replace(/[ \t]+/g, ' ') // Normalizar espacios sin perder los saltos de l\u00ednea
       .trim();
+  }
+
+  /**
+   * Quita acentos car\u00e1cter por car\u00e1cter sin cambiar la longitud del texto,
+   * para que las posiciones encontradas sirvan tambi\u00e9n en el original.
+   */
+  private quitarAcentosMismaLongitud(texto: string): string {
+    return texto
+      .split('')
+      .map((c) => c.normalize('NFD').charAt(0))
+      .join('');
+  }
+
+  /**
+   * Limpia un valor extra\u00eddo sin quitarle caracteres \u00fatiles como "#" o "-".
+   */
+  private limpiarValor(valor: string): string {
+    return valor
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s,;|:]+|[\s,;|]+$/g, '')
+      .substring(0, 255);
   }
 
   /**

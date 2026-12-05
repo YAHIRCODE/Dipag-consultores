@@ -83,14 +83,28 @@ export class DashboardService {
       const hoy = new Date();
       hoy.setHours(0, 0, 0, 0);
 
-      return await this.folioRepo.find({
+      const folios = await this.folioRepo.find({
         where: {
           fecha_creacion: MoreThanOrEqual(hoy),
         },
         order: { fecha_creacion: 'DESC' },
-        take: cantidad,
+        take: Math.min(Math.max(cantidad, 1), 100),
         relations: ['usuario', 'empresa'],
       });
+      // No se exponen datos de la cuenta ni teléfonos de clientes en el panel
+      return folios.map((f) => ({
+        id_folio: f.id_folio,
+        folio_codigo: f.folio_codigo,
+        centro_trabajo: f.centro_trabajo,
+        tipo_problema: f.tipo_problema,
+        status: f.status,
+        fecha_creacion: f.fecha_creacion,
+        usuario: f.usuario && {
+          nombre: f.usuario.nombre,
+          expediente: f.usuario.expediente,
+        },
+        empresa: f.empresa && { nombre: f.empresa.nombre },
+      })) as Folio[];
     } catch (error) {
       this.logger.error('Error en getUltimosFolios', error);
       return [];
