@@ -19,9 +19,10 @@
   }
 }
 
+/* Movimiento reducido: los componentes cambian deslizamientos y escalas por fundidos
+   (variantes motion-reduce / motion-safe); aquí solo se quita el desplazamiento suave. */
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  html {
+    scroll-behavior: auto;
   }
 }

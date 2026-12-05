@@ -29,7 +29,15 @@ async function pedir(ruta: string, init: RequestInit = {}): Promise<Response> {
   return res;
 }
 
-export const get = async <T,>(ruta: string) => (await pedir(ruta)).json() as Promise<T>;
+// Solo en desarrollo: ?data=peor|uno|vacio cambia las respuestas por datos de peor caso (break-ui)
+const ESCENARIO = import.meta.env.DEV ? new URLSearchParams(location.search).get('data') : null;
+
+export const get = async <T,>(ruta: string): Promise<T> => {
+  const datos: unknown = await (await pedir(ruta)).json();
+  if (!ESCENARIO) return datos as T;
+  const { aplicarEscenario } = await import('./peorCaso');
+  return aplicarEscenario(ESCENARIO, ruta, datos) as T;
+};
 
 export const send = async <T,>(metodo: 'POST' | 'PUT' | 'PATCH', ruta: string, cuerpo: unknown) =>
   (await pedir(ruta, { method: metodo, body: JSON.stringify(cuerpo) })).json() as Promise<T>;

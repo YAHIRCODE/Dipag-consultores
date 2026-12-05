@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { cn } from '../../lib/cn';
 import { get } from '../api';
-import { Aviso, Cargando, Cifra, EstadoFolio, Tabla, Tarjeta, Titulo, Vacio, fechaHora, useDatos } from '../ui';
+import { Aviso, Cargando, Cifra, EstadoFolio, Tabla, Tarjeta, Titulo, Vacio, fechaHora, plural, porcentaje, useDatos } from '../ui';
 import type { Estado, Folio, Perfil } from '../types';
 
-// Paleta categórica validada para daltonismo; el orden importa
+// Paleta categórica validada para daltonismo; el orden importa. Igual que `chart` en tailwind.config.js
 const COLORES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac'];
 const OTROS = 'Otros centros';
 const GRIS = '#94a3b8';
@@ -49,7 +49,7 @@ function Pastel({ datos, onCentro }: { datos: Porcion[]; onCentro?: (c: string) 
             onMouseLeave: () => setActivo(null),
             className: cn('transition-opacity', abrir(d.nombre) && 'cursor-pointer', activo && activo !== d.nombre && 'opacity-35'),
           };
-          const ayuda = <title>{`${d.nombre}: ${d.total} folios (${Math.round((d.total / total) * 100)}%)`}</title>;
+          const ayuda = <title>{`${d.nombre}: ${plural(d.total, 'folio', 'folios')} (${porcentaje(d.total, total)})`}</title>;
           return d.total === total ? (
             <circle key={d.nombre} cx="100" cy="100" r="96" {...props}>{ayuda}</circle>
           ) : (
@@ -71,9 +71,9 @@ function Pastel({ datos, onCentro }: { datos: Porcion[]; onCentro?: (c: string) 
               className={cn('flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm', activo === d.nombre && 'bg-slate-50')}
             >
               <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: color(d, i) }} />
-              <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
-              <span className="font-semibold tabular-nums">{d.total}</span>
-              <span className="w-11 text-right tabular-nums text-slate-500">{Math.round((d.total / total) * 100)}%</span>
+              <span className="min-w-0 flex-1 truncate" title={d.nombre}>{d.nombre}</span>
+              <span className="font-semibold tabular-nums">{d.total.toLocaleString('es-MX')}</span>
+              <span className="w-11 text-right tabular-nums text-slate-600">{porcentaje(d.total, total)}</span>
             </button>
           </li>
         ))}
@@ -117,7 +117,7 @@ export function Panel({ perfil, onCentro }: { perfil: Perfil; onCentro?: (c: str
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {folios ? (
             <>
-              <Cifra etiqueta="Folios de hoy" valor={folios.filter((f) => new Date(f.fecha_creacion).toDateString() === hoy).length} nota={`${folios.length} en total`} icono={ClipboardList} />
+              <Cifra etiqueta="Folios de hoy" valor={folios.filter((f) => new Date(f.fecha_creacion).toDateString() === hoy).length} nota={`${plural(folios.length, 'folio', 'folios')} en total`} icono={ClipboardList} />
               <Cifra etiqueta="Finalizados" valor={contar('finalizado')} nota={alcance} icono={CheckCircle2} tono="emerald" />
               <Cifra etiqueta="En proceso" valor={contar('proceso')} nota={alcance} icono={Clock} tono="amber" />
               <Cifra etiqueta="No terminados" valor={contar('no terminado')} nota={alcance} icono={XCircle} tono="rose" />
@@ -132,9 +132,12 @@ export function Panel({ perfil, onCentro }: { perfil: Perfil; onCentro?: (c: str
         </div>
       )}
 
-      <Tarjeta titulo="Folios por centro de trabajo" ayuda={onCentro ? 'Haz clic en un centro para ver su reporte' : 'Histórico completo'}>
-        {datos ? <Pastel datos={datos.centros} onCentro={onCentro} /> : <Cargando />}
-      </Tarjeta>
+      {/* El técnico solo ve sus folios: un pastel de toda la empresa mezclaría dos alcances */}
+      {perfil.rol !== 'tecnico' && (
+        <Tarjeta titulo="Folios por centro de trabajo" ayuda={onCentro ? 'Haz clic en un centro para ver su reporte' : 'Histórico completo'}>
+          {datos ? <Pastel datos={datos.centros} onCentro={onCentro} /> : <Cargando />}
+        </Tarjeta>
+      )}
       <Tarjeta titulo={`Últimos ${datos?.limite ?? ''} folios del día`}>
         <Tabla
           columnas={['Folio', 'Técnico', 'Empresa', 'Centro', 'Estado', 'Registro']}

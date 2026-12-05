@@ -1,17 +1,19 @@
 import { Building2, ClipboardPaste, FileStack, LayoutDashboard, LogOut, MapPin, Network, Settings, UserCog, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { Toast } from '../components/ui/Toast';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Toast, type Tono } from '../components/ui/Toast';
 import { definirAlExpirar, get, token } from './api';
 import { Captura } from './pages/Captura';
-import { Configuracion } from './pages/Configuracion';
-import { Empresas } from './pages/Empresas';
 import { Folios } from './pages/Folios';
 import { Login, SALIO } from './pages/Login';
 import { Panel } from './pages/Panel';
-import { Reportes } from './pages/Reportes';
-import { Usuarios } from './pages/Usuarios';
-import { Persona } from './ui';
+import { Cargando, Persona, type Avisar } from './ui';
 import { ROLES, type Perfil } from './types';
+
+// Pantallas de administración: se descargan solo cuando alguien las abre
+const Reportes = lazy(() => import('./pages/Reportes').then((m) => ({ default: m.Reportes })));
+const Usuarios = lazy(() => import('./pages/Usuarios').then((m) => ({ default: m.Usuarios })));
+const Empresas = lazy(() => import('./pages/Empresas').then((m) => ({ default: m.Empresas })));
+const Configuracion = lazy(() => import('./pages/Configuracion').then((m) => ({ default: m.Configuracion })));
 
 type Vista = 'panel' | 'folios' | 'captura' | 'reportes' | 'usuarios' | 'empresas' | 'configuracion';
 
@@ -30,8 +32,9 @@ export default function App() {
   const [cargando, setCargando] = useState(Boolean(token.get()));
   const [vista, setVista] = useState<Vista | null>(null);
   const [centro, setCentro] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; tono: Tono } | null>(null);
   const cerrarAviso = useCallback(() => setAviso(null), []);
+  const avisar = useCallback<Avisar>((texto, tono = 'exito') => setAviso({ texto, tono }), []);
 
   const salir = useCallback(() => {
     token.clear();
@@ -48,24 +51,26 @@ export default function App() {
   const entrar = useCallback(async (mensaje?: string) => {
     try {
       setPerfil(await get<Perfil>('/perfil'));
-      if (mensaje) setAviso(mensaje);
+      if (mensaje) avisar(mensaje);
     } catch {
       token.clear();
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [avisar]);
 
   useEffect(() => {
     definirAlExpirar(salir);
     if (token.get()) void entrar();
   }, [entrar, salir]);
 
-  if (cargando) return <p role="status" className="flex h-full items-center justify-center text-sm text-slate-500">Cargando…</p>;
+  if (cargando) return <p role="status" className="flex h-full items-center justify-center text-sm text-slate-600">Cargando…</p>;
   if (!perfil) return <Login onEntrar={(m) => void entrar(m)} />;
 
   const menu = MENU.filter((m) => m.visible(perfil));
-  const actual = menu.find((m) => m.vista === vista)?.vista ?? menu[0]?.vista;
+  // El técnico trabaja en Captura: entra directo ahí
+  const inicial = menu.find((m) => m.vista === 'captura')?.vista ?? menu[0]?.vista;
+  const actual = menu.find((m) => m.vista === vista)?.vista ?? inicial;
   const ir = (v: Vista) => {
     setCentro(null);
     setVista(v);
@@ -85,28 +90,32 @@ export default function App() {
             <div className="text-base font-bold tracking-wide text-white">DIPAG</div>
             <div className="text-xs text-slate-400">Seguimiento</div>
           </div>
-          <button type="button" onClick={cerrarSesion} aria-label="Cerrar sesión" className="rounded-lg p-2 hover:bg-white/10 md:hidden">
+          <button type="button" onClick={cerrarSesion} aria-label="Cerrar sesión" className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10 md:hidden">
             <LogOut className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible md:pt-2">
-          {menu.map((m) => (
-            <button
-              key={m.vista}
-              type="button"
-              onClick={() => ir(m.vista)}
-              title={m.texto}
-              aria-current={m.vista === actual ? 'page' : undefined}
-              className={`flex h-10 shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors ${m.vista === actual ? 'bg-blue-600 text-white' : 'hover:bg-white/10 hover:text-white'}`}
-            >
-              <m.icono className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {m.texto}
-            </button>
-          ))}
-        </nav>
+        <div className="relative md:flex-1">
+          <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:pt-2">
+            {menu.map((m) => (
+              <button
+                key={m.vista}
+                type="button"
+                onClick={() => ir(m.vista)}
+                title={m.texto}
+                aria-current={m.vista === actual ? 'page' : undefined}
+                className={`flex h-10 shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors ${m.vista === actual ? 'bg-blue-600 text-white' : 'hover:bg-white/10 hover:text-white'}`}
+              >
+                <m.icono className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {m.texto}
+              </button>
+            ))}
+          </nav>
+          {/* En móvil el menú se desplaza de lado: el degradado avisa que hay más opciones */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-brand md:hidden" aria-hidden="true" />
+        </div>
         <div className="hidden border-t border-white/10 p-4 md:block">
           <Persona nombre={perfil.nombre} detalle={detalle} oscuro />
-          <button type="button" onClick={cerrarSesion} className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={cerrarSesion} className="mt-3 flex h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-semibold hover:bg-white/10 hover:text-white">
             <LogOut className="h-4 w-4" aria-hidden="true" /> Cerrar sesión
           </button>
         </div>
@@ -114,24 +123,26 @@ export default function App() {
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-8">
-          {!actual && <p className="text-sm text-slate-500">Tu usuario no tiene permisos asignados. Pide acceso al administrador.</p>}
-          {actual === 'panel' && (
-            <Panel
-              perfil={perfil}
-              onCentro={menu.some((m) => m.vista === 'reportes') && perfil.permisos.includes('reportes_avanzados')
-                ? (c) => { setCentro(c); setVista('reportes'); }
-                : undefined}
-            />
-          )}
-          {actual === 'captura' && <Captura perfil={perfil} onCreado={(m) => { setAviso(m); ir('folios'); }} />}
-          {actual === 'folios' && <Folios perfil={perfil} />}
-          {actual === 'reportes' && <Reportes perfil={perfil} centroInicial={centro} />}
-          {actual === 'usuarios' && <Usuarios onAviso={setAviso} />}
-          {actual === 'empresas' && <Empresas onAviso={setAviso} />}
-          {actual === 'configuracion' && <Configuracion onAviso={setAviso} />}
+          {!actual && <p className="text-sm text-slate-600">Tu usuario no tiene permisos asignados. Pide acceso al administrador.</p>}
+          <Suspense fallback={<Cargando />}>
+            {actual === 'panel' && (
+              <Panel
+                perfil={perfil}
+                onCentro={menu.some((m) => m.vista === 'reportes') && perfil.permisos.includes('reportes_avanzados')
+                  ? (c) => { setCentro(c); setVista('reportes'); }
+                  : undefined}
+              />
+            )}
+            {actual === 'captura' && <Captura perfil={perfil} onCreado={(m) => { avisar(m); ir('folios'); }} />}
+            {actual === 'folios' && <Folios perfil={perfil} onAviso={avisar} />}
+            {actual === 'reportes' && <Reportes perfil={perfil} centroInicial={centro} onAviso={avisar} />}
+            {actual === 'usuarios' && <Usuarios onAviso={avisar} />}
+            {actual === 'empresas' && <Empresas onAviso={avisar} />}
+            {actual === 'configuracion' && <Configuracion onAviso={avisar} />}
+          </Suspense>
         </div>
       </main>
-      <Toast message={aviso} onClose={cerrarAviso} />
+      <Toast message={aviso?.texto ?? null} tone={aviso?.tono} onClose={cerrarAviso} />
     </div>
   );
 }

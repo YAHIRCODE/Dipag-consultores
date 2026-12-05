@@ -45,7 +45,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
         setError(e.message);
       },
     );
-  });
+  }, []);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -99,7 +99,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-slate-500">Sistema de seguimiento operativo</p>
+        <p className="text-xs text-slate-400">Sistema de seguimiento operativo</p>
       </div>
 
       <main className="flex flex-1 items-center justify-center p-4 sm:p-8">
@@ -107,10 +107,10 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
           <div>
             <p className="mb-1 flex items-center gap-2 text-sm font-bold tracking-wide text-blue-700 lg:hidden"><MapPin className="h-4 w-4" aria-hidden="true" />DIPAG</p>
             <h1 className="text-xl font-bold tracking-tight">Bienvenido</h1>
-            <p className="text-sm text-slate-500">Identifícate para continuar</p>
+            <p className="text-sm text-slate-600">Identifícate para continuar</p>
           </div>
           {!porIp ? (
-            <p role="status" className="text-sm text-slate-500">Validando este equipo…</p>
+            <p role="status" className="text-sm text-slate-600">Validando este equipo…</p>
           ) : (
             <>
               <Segmentos
@@ -127,7 +127,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
               ) : (
                 <form onSubmit={(e) => void enviar(e)} className="space-y-4">
                   {modo === 'equipo' && (
-                    <p className="text-xs leading-relaxed text-slate-500">Primera vez en este equipo: escribe tu nombre y expediente. Las siguientes veces entrarás directo.</p>
+                    <p className="text-xs leading-relaxed text-slate-600">Primera vez en este equipo: escribe tu nombre y expediente. Las siguientes veces entrarás directo.</p>
                   )}
                   <FormField id="l-usuario" label={conNombre ? 'Nombre' : 'Usuario'}>
                     <input id="l-usuario" required className={INPUT_BASE} value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" />
