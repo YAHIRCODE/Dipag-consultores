@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_BASE } from '../../components/ui/FormField';
 import { send, token } from '../api';
+import { CuentasDemo, type CuentaDemo } from '../CuentasDemo';
 import { Aviso, Segmentos } from '../ui';
 import { ROLES, type Rol } from '../types';
 
@@ -23,6 +24,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const consultado = useRef(false);
+  const botonEntrar = useRef<HTMLButtonElement>(null);
 
   const entrar = (s: Sesion) => {
     sessionStorage.removeItem(SALIO);
@@ -72,6 +74,17 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
     setError(null);
   };
 
+  // Rellena el formulario con una cuenta de prueba; entrar sigue siendo decisión de la persona
+  const usarCuenta = (c: CuentaDemo) => {
+    setModo(c.rol);
+    setUsuario(c.usuario);
+    setExpediente(c.expediente ?? '');
+    setPassword(c.password);
+    setError(null);
+    // El foco pasa a "Entrar": con teclado basta Enter, y en móvil el formulario queda a la vista
+    setTimeout(() => botonEntrar.current?.focus(), 0);
+  };
+
   const conNombre = modo === 'equipo' || modo === 'tecnico';
   const reconocido = modo === 'equipo' && porIp?.registrado;
 
@@ -102,7 +115,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
         <p className="text-xs text-slate-500">Sistema de seguimiento operativo</p>
       </div>
 
-      <main className="flex flex-1 items-center justify-center p-4 sm:p-8">
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
         <div className="w-full max-w-sm space-y-5 rounded-2xl border border-slate-200/80 bg-white p-7 shadow-card">
           <div>
             <p className="mb-1 flex items-center gap-2 text-sm font-bold tracking-wide text-blue-700 lg:hidden"><MapPin className="h-4 w-4" aria-hidden="true" />DIPAG</p>
@@ -142,7 +155,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
                       <input id="l-pass" required type="password" className={INPUT_BASE} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
                     </FormField>
                   )}
-                  <Button variant="primary" type="submit" disabled={enviando} className="w-full">
+                  <Button ref={botonEntrar} variant="primary" type="submit" disabled={enviando} className="w-full">
                     {modo === 'equipo' ? 'Registrar este equipo' : 'Entrar'}
                   </Button>
                 </form>
@@ -151,6 +164,8 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
             </>
           )}
         </div>
+        {/* Con acceso por IP no hay pestañas con contraseña a las que llevar los datos */}
+        {porIp && !porIp.disponible && <CuentasDemo onUsar={usarCuenta} />}
       </main>
     </div>
   );
