@@ -5,11 +5,17 @@ import { Chip } from '../../components/ui/Chip';
 import { FormField, INPUT_BASE } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { get, send } from '../api';
-import { Aviso, Persona, Tabla, Tarjeta, Titulo, useDatos } from '../ui';
+import { Aviso, Persona, Tabla, Tarjeta, Titulo, useDatos, type Avisar } from '../ui';
 import { ROLES, type Empresa, type Rol, type Usuario } from '../types';
 
 interface Catalogo { permisos: string[]; porRol: Record<Rol, string[]> }
 const NOMBRES: Record<string, string> = { dashboard: 'Panel', folios: 'Folios', captura: 'Captura', reportes: 'Reporte general', reportes_avanzados: 'Reportes por niveles' };
+// El menú ignora estos permisos para el rol (App.tsx): no se ofrecen
+const NO_APLICA: Record<Rol, { permisos: string[]; motivo: string }> = {
+  tecnico: { permisos: ['dashboard', 'reportes', 'reportes_avanzados'], motivo: 'El Panel general y los reportes no están disponibles para técnicos (ellos tienen Mi trabajo).' },
+  supervisor: { permisos: ['captura'], motivo: 'Captura es solo para técnicos.' },
+  admin: { permisos: [], motivo: '' },
+};
 
 function Formulario({ usuario, catalogo, empresas, onClose, onGuardado }: {
   usuario: Usuario | null;
@@ -39,7 +45,7 @@ function Formulario({ usuario, catalogo, empresas, onClose, onGuardado }: {
       nombre: d.nombre,
       rol: d.rol,
       activo: d.activo,
-      ...(tocados && { permisos }),
+      ...(tocados && { permisos: permisos.filter((p) => !NO_APLICA[d.rol].permisos.includes(p)) }),
       ...(esAdmin ? { username: d.username } : { expediente: d.expediente }),
       // Al editar, null borra el dato; al crear, se omite
       ...((d.telefono || usuario) && { telefono: d.telefono || null }),
@@ -82,26 +88,35 @@ function Formulario({ usuario, catalogo, empresas, onClose, onGuardado }: {
         <div>
           <p className="mb-1 text-xs font-semibold">Permisos de acceso</p>
           {d.rol === 'admin' ? (
-            <p className="text-xs text-slate-500">El administrador tiene todos.</p>
+            <p className="text-xs text-slate-600">El administrador tiene todos.</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {catalogo.permisos.map((p) => (
-                <Chip key={p} label={NOMBRES[p] ?? p} selected={permisos.includes(p)} onClick={() => { setTocados(true); setPermisos((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p])); }} />
-              ))}
-            </div>
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {catalogo.permisos.map((p) => {
+                  const fuera = NO_APLICA[d.rol].permisos.includes(p);
+                  return (
+                    <Chip key={p} label={NOMBRES[p] ?? p} selected={permisos.includes(p)} disabled={fuera} title={fuera ? NO_APLICA[d.rol].motivo : undefined} onClick={() => { setTocados(true); setPermisos((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p])); }} />
+                  );
+                })}
+              </div>
+              {NO_APLICA[d.rol].motivo && <p className="mt-1.5 text-xs text-slate-600">{NO_APLICA[d.rol].motivo}</p>}
+            </>
           )}
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Acceso habilitado
+          <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Acceso habilitado
         </label>
         <Aviso error={error} />
-        <Button variant="primary" type="submit">Guardar</Button>
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" type="submit">Guardar</Button>
+        </div>
       </form>
     </Modal>
   );
 }
 
-export function Usuarios({ onAviso }: { onAviso: (m: string) => void }) {
+export function Usuarios({ onAviso }: { onAviso: Avisar }) {
   const { datos, error, recargar } = useDatos(async () => {
     const [usuarios, catalogo, empresas] = await Promise.all([get<Usuario[]>('/usuario'), get<Catalogo>('/permisos'), get<Empresa[]>('/empresa/listar')]);
     return { usuarios, catalogo, empresas };
@@ -114,7 +129,7 @@ export function Usuarios({ onAviso }: { onAviso: (m: string) => void }) {
       onAviso(`Equipo de ${u.nombre} liberado.`);
       recargar();
     } catch (e) {
-      onAviso((e as Error).message);
+      onAviso((e as Error).message, 'error');
     }
   };
 
@@ -124,7 +139,7 @@ export function Usuarios({ onAviso }: { onAviso: (m: string) => void }) {
       onAviso(`${u.nombre} desbloqueado.`);
       recargar();
     } catch (e) {
-      onAviso((e as Error).message);
+      onAviso((e as Error).message, 'error');
     }
   };
 

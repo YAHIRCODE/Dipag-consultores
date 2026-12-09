@@ -60,3 +60,22 @@ export interface Folio {
   empresa?: Empresa | null;
   texto_original?: string | null;
 }
+
+/** Respuesta de GET /folios/mi-trabajo: el resumen del técnico autenticado. */
+export interface MiTrabajo {
+  radio_zona_metros: number;
+  hoy: { capturados: number; finalizados: number; pendientes: number };
+  total: { proceso: number; no_terminado: number; finalizado: number };
+  pendientes_total: number;
+  por_terminar: {
+    id_folio: number;
+    folio_codigo: string | null;
+    centro_trabajo: string;
+    tipo_problema: string;
+    status: Estado;
+    fecha_creacion: string;
+    empresa: string | null;
+    distancia_metros: number | null;
+    fuera_de_zona: boolean | null;
+  }[];
+}

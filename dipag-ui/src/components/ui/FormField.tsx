@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export const INPUT_BASE =
-  'h-10 w-full rounded-lg border border-slate-300/80 bg-white px-3 text-sm text-slate-900 transition-colors duration-150 placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 [&[readonly]]:bg-slate-50 [&[readonly]]:text-slate-600 disabled:bg-slate-50 disabled:text-slate-500';
+  'h-10 w-full rounded-lg border border-slate-300/80 bg-white px-3 text-sm text-slate-900 transition-colors duration-150 placeholder:text-slate-500 hover:border-slate-400 focus:border-blue-600 [&[readonly]]:bg-slate-50 [&[readonly]]:text-slate-600 disabled:bg-slate-50 disabled:text-slate-500';
 
 interface FormFieldProps {
   id: string;

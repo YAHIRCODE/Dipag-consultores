@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { INPUT_BASE } from '../../components/ui/FormField';
 import { get, send } from '../api';
-import { Aviso, Tabla, Tarjeta, Titulo, useDatos } from '../ui';
+import { Aviso, Tabla, Tarjeta, Titulo, useDatos, type Avisar } from '../ui';
 import type { Opcion } from '../types';
 
-function Ajuste({ ruta, titulo, ayuda, onAviso }: { ruta: string; titulo: string; ayuda: string; onAviso: (m: string) => void }) {
+function Ajuste({ ruta, titulo, ayuda, max, onAviso }: { ruta: string; titulo: string; ayuda: string; max?: number; onAviso: Avisar }) {
   const { datos, error } = useDatos(() => get<{ valor: number }>(ruta), ruta);
   const [valor, setValor] = useState<string | null>(null);
   const guardar = async (e: FormEvent) => {
@@ -14,14 +14,14 @@ function Ajuste({ ruta, titulo, ayuda, onAviso }: { ruta: string; titulo: string
       await send('PUT', ruta, { valor: Number(valor ?? datos?.valor) });
       onAviso(`${titulo}: guardado.`);
     } catch (err) {
-      onAviso((err as Error).message);
+      onAviso((err as Error).message, 'error');
     }
   };
   return (
     <Tarjeta titulo={titulo} ayuda={ayuda}>
       <form onSubmit={(e) => void guardar(e)} className="space-y-2 p-5">
         <div className="flex gap-2">
-          <input aria-label={titulo} type="number" min={1} required className={`${INPUT_BASE} !w-32`} value={valor ?? datos?.valor ?? ''} onChange={(e) => setValor(e.target.value)} />
+          <input aria-label={titulo} type="number" min={1} max={max} required className={`${INPUT_BASE} !w-32`} value={valor ?? datos?.valor ?? ''} onChange={(e) => setValor(e.target.value)} />
           <Button variant="primary" type="submit">Guardar</Button>
         </div>
         <Aviso error={error} />
@@ -30,7 +30,7 @@ function Ajuste({ ruta, titulo, ayuda, onAviso }: { ruta: string; titulo: string
   );
 }
 
-export function Configuracion({ onAviso }: { onAviso: (m: string) => void }) {
+export function Configuracion({ onAviso }: { onAviso: Avisar }) {
   const { datos, error, recargar } = useDatos(() => get<Opcion[]>('/opciones-memoria'));
   const [nueva, setNueva] = useState('');
 
@@ -39,7 +39,7 @@ export function Configuracion({ onAviso }: { onAviso: (m: string) => void }) {
       await accion();
       recargar();
     } catch (e) {
-      onAviso((e as Error).message);
+      onAviso((e as Error).message, 'error');
     }
   };
 
@@ -47,8 +47,8 @@ export function Configuracion({ onAviso }: { onAviso: (m: string) => void }) {
     <>
       <Titulo texto="Configuración" sub="Ajustes del panel, del calificador y de la captura" />
       <div className="grid gap-4 md:grid-cols-2">
-        <Ajuste ruta="/configuracion/limite-folios" titulo="Últimos X folios" ayuda="Cuántos folios del día muestra el panel (1 a 100)." onAviso={onAviso} />
-        <Ajuste ruta="/configuracion/radio-zona" titulo="Radio de zona (metros)" ayuda="Si el técnico está más lejos del domicilio, se marca fuera de zona." onAviso={onAviso} />
+        <Ajuste ruta="/configuracion/limite-folios" titulo="Folios recientes en el Panel" ayuda="Cuántos folios del día muestra la tabla del Panel (1 a 100)." max={100} onAviso={onAviso} />
+        <Ajuste ruta="/configuracion/radio-zona" titulo="Radio de zona (metros)" ayuda="Si el técnico está más lejos del domicilio, el folio sale fuera de zona. Los reportes usan siempre el radio guardado." onAviso={onAviso} />
       </div>
       <Tarjeta titulo="Casillas del campo de memoria">
         <form
@@ -61,6 +61,7 @@ export function Configuracion({ onAviso }: { onAviso: (m: string) => void }) {
         <Aviso error={error} onReintentar={recargar} />
         <Tabla
           columnas={['Casilla', 'Estado', '']}
+          vacio="Aún no hay casillas. Agrega la primera arriba."
           filas={datos?.map((o) => [
             o.descripcion,
             o.activo ? 'Visible' : 'Oculta',

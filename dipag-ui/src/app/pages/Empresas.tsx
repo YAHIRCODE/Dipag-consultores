@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_BASE } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { get, send } from '../api';
-import { Aviso, Tabla, Tarjeta, Titulo, useDatos } from '../ui';
+import { Aviso, Tabla, Tarjeta, Titulo, useDatos, type Avisar } from '../ui';
 import type { Empresa } from '../types';
 
 const CAMPOS = [
@@ -44,16 +44,19 @@ function Formulario({ empresa, onClose, onGuardado }: { empresa: Empresa | null;
           </FormField>
         ))}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Activa
+          <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Activa
         </label>
         <Aviso error={error} />
-        <Button variant="primary" type="submit">Guardar</Button>
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" type="submit">Guardar</Button>
+        </div>
       </form>
     </Modal>
   );
 }
 
-export function Empresas({ onAviso }: { onAviso: (m: string) => void }) {
+export function Empresas({ onAviso }: { onAviso: Avisar }) {
   const { datos, error, recargar } = useDatos(() => get<Empresa[]>('/empresa/listar'));
   const [editando, setEditando] = useState<Empresa | 'nueva' | null>(null);
   return (
@@ -65,6 +68,7 @@ export function Empresas({ onAviso }: { onAviso: (m: string) => void }) {
       <Tarjeta>
         <Tabla
           columnas={['Empresa', 'Expediente', 'Contacto', 'Estatus', '']}
+          vacio="Aún no hay empresas."
           filas={datos?.map((x) => [
             x.nombre,
             x.expediente,

@@ -10,7 +10,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-blue-700 text-white shadow-card hover:bg-blue-800 disabled:bg-slate-300 disabled:shadow-none border border-transparent',
+  primary: 'bg-blue-700 text-white shadow-card hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none border border-transparent',
   secondary: 'bg-white text-slate-700 border border-slate-300/80 shadow-card hover:bg-slate-50 hover:border-slate-300 disabled:text-slate-400 disabled:shadow-none',
   ghost: 'bg-transparent text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900',
 };
@@ -30,7 +30,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       className={cn(
         'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-semibold',
-        'transition-colors duration-150 ease-out disabled:cursor-not-allowed',
+        // Al presionar se hunde un poco: confirma que el clic llegó
+        'transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out-strong motion-safe:active:scale-[0.97]',
+        'disabled:cursor-not-allowed disabled:active:scale-100',
         VARIANTS[variant],
         SIZES[size],
         className,
