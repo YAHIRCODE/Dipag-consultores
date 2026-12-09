@@ -1,0 +1,34 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports: ["127.0.0.1:3308:3306"]   # 3308 para no chocar con dipag-mysql-dev (3307)
+    volumes: [dipag-compose-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ./back-end
+    env_file: back-end/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_TIMEZONE: Z
+      TRUST_PROXY: "1"
+      ACCESO_POR_IP: "0"
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: ./dipag-ui
+    ports: ["8080:80"]
+    depends_on: [api]
+
+volumes:
+  dipag-compose-data:
