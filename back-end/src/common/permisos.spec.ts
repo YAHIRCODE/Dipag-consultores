@@ -8,11 +8,7 @@ describe('permisosEfectivos', () => {
     expect(permisosEfectivos('admin', [])).toEqual([...PERMISOS]);
   });
   it('sin asignación usa los del rol', () => {
-    expect(permisosEfectivos('tecnico', null)).toEqual([
-      'dashboard',
-      'folios',
-      'captura',
-    ]);
+    expect(permisosEfectivos('tecnico', null)).toEqual(['folios', 'captura']);
     expect(permisosEfectivos('supervisor', undefined)).toContain(
       'reportes_avanzados',
     );

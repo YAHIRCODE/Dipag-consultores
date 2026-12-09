@@ -68,6 +68,15 @@ export class FoliosController {
     return this.foliosService.findAll(req.user); // req.user viene del JWT
   }
 
+  // Panel "Mi trabajo": solo con los folios del técnico autenticado
+  @UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
+  @Roles('tecnico')
+  @RequierePermiso('folios')
+  @Get('/mi-trabajo')
+  miTrabajo(@Request() req: { user: { id_usuario: number } }) {
+    return this.foliosService.miTrabajo(req.user.id_usuario);
+  }
+
   @UseGuards(AuthGuard('jwt'), RolesGuard, PermisosGuard)
   @Roles('admin', 'supervisor', 'tecnico')
   @RequierePermiso('folios')

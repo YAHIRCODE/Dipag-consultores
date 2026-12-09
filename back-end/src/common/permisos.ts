@@ -1,6 +1,6 @@
 // Permisos por módulo/página. El rol define el "techo" (@Roles) y el permiso lo afina por usuario.
 export const PERMISOS = [
-  'dashboard', // panel frontal: pastel por centro de trabajo y últimos folios
+  'dashboard', // panel general (admin y supervisor): pastel por centro de trabajo y últimos folios
   'folios', // consultar, actualizar y borrar folios
   'captura', // capturar la cadena de texto y crear folios
   'reportes', // reporte general y exportaciones
@@ -14,7 +14,8 @@ export type Rol = 'admin' | 'tecnico' | 'supervisor';
 export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
   admin: PERMISOS,
   supervisor: ['dashboard', 'folios', 'reportes', 'reportes_avanzados'],
-  tecnico: ['dashboard', 'folios', 'captura'],
+  // El panel general es solo de administrador y supervisor; el técnico tiene "Mi trabajo" (folios)
+  tecnico: ['folios', 'captura'],
 };
 
 /**

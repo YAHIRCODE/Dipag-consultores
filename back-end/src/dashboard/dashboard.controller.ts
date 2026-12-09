@@ -20,14 +20,14 @@ export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('folios-centro-trabajo')
-  @Roles('admin', 'supervisor', 'tecnico')
+  @Roles('admin', 'supervisor')
   getFoliosPorCentroTrabajo() {
     return this.dashboardService.getFoliosPorCentroTrabajo();
   }
 
   // Sin ?limite= usa el número X configurado por el admin
   @Get('ultimos-folios')
-  @Roles('admin', 'supervisor', 'tecnico')
+  @Roles('admin', 'supervisor')
   getUltimosFolios(
     @Query('limite', new ParseIntPipe({ optional: true })) limite?: number,
   ) {

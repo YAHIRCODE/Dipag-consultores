@@ -14,6 +14,8 @@ import { Empresa } from '../empresas/empresa.entity';
 import { CreateFolioDto } from './dto/create-folio.dto';
 import { UpdateFolioDto } from './dto/update-folio.dto';
 import { CadenaTexto } from '../cadenas-texto/cadena-texto.entity';
+import { ConfiguracionService } from '../configuracion/configuracion.service';
+import { distanciaMetros } from '../common/geo';
 
 @Injectable()
 export class FoliosService {
@@ -26,6 +28,7 @@ export class FoliosService {
     private cadenaRepo: Repository<CadenaTexto>,
     @InjectRepository(Empresa)
     private empresaRepo: Repository<Empresa>,
+    private configuracionService: ConfiguracionService,
   ) {}
 
   /** Crea un folio a partir del DTO; el dueño siempre es el usuario autenticado. */
@@ -130,6 +133,59 @@ export class FoliosService {
       where: { usuario: { id_usuario: user.id_usuario } },
       relations: ['usuario', 'empresa'],
     });
+  }
+
+  /**
+   * Resumen del trabajo de un técnico: cómo va hoy y qué le falta por terminar.
+   * Los pendientes salen del más antiguo al más reciente y marcan los que quedaron
+   * fuera de zona (misma regla que el reporte por técnico).
+   */
+  async miTrabajo(idUsuario: number) {
+    const radio = await this.configuracionService.getRadioZona();
+    const folios = await this.folioRepo.find({
+      where: { usuario: { id_usuario: idUsuario } },
+      relations: ['empresa'],
+      order: { fecha_creacion: 'ASC' },
+    });
+    const inicioDia = new Date();
+    inicioDia.setHours(0, 0, 0, 0);
+    const pendientes = folios.filter((f) => f.status !== 'finalizado');
+    const deHoy = folios.filter((f) => f.fecha_creacion >= inicioDia);
+
+    return {
+      radio_zona_metros: radio,
+      hoy: {
+        capturados: deHoy.length,
+        // Se cuenta al cerrarlo, no al capturarlo
+        finalizados: folios.filter(
+          (f) => f.status === 'finalizado' && f.fecha_actualizacion >= inicioDia,
+        ).length,
+        pendientes: deHoy.filter((f) => f.status !== 'finalizado').length,
+      },
+      total: {
+        proceso: folios.filter((f) => f.status === 'proceso').length,
+        no_terminado: folios.filter((f) => f.status === 'no terminado').length,
+        finalizado: folios.length - pendientes.length,
+      },
+      pendientes_total: pendientes.length,
+      por_terminar: pendientes.slice(0, 20).map((f) => {
+        const distancia = distanciaMetros(
+          f.ubicacion_tecnico,
+          f.ubicacion_domicilio,
+        );
+        return {
+          id_folio: f.id_folio,
+          folio_codigo: f.folio_codigo,
+          centro_trabajo: f.centro_trabajo,
+          tipo_problema: f.tipo_problema,
+          status: f.status,
+          fecha_creacion: f.fecha_creacion,
+          empresa: f.empresa?.nombre ?? null,
+          distancia_metros: distancia,
+          fuera_de_zona: distancia === null ? null : distancia > radio,
+        };
+      }),
+    };
   }
 
   async findOne(id: number, user: { id_usuario: number; rol: string }) {
