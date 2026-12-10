@@ -17,12 +17,13 @@ import { UsuariosService } from './usuarios.service';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { SinDemoGuard } from '../common/demo';
 
 @Controller('usuario')
 export class UsuarioController {
   constructor(private readonly usuariosService: UsuariosService) {}
 
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SinDemoGuard)
   @Roles('admin')
   @Post()
   create(@Body() data: CreateUsuarioDto) {
@@ -50,7 +51,7 @@ export class UsuarioController {
     return this.usuariosService.findOne(id);
   }
 
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SinDemoGuard)
   @Roles('admin')
   @Put(':id')
   update(
@@ -60,7 +61,7 @@ export class UsuarioController {
     return this.usuariosService.update(id, data);
   }
 
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @UseGuards(AuthGuard('jwt'), RolesGuard, SinDemoGuard)
   @Roles('admin')
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number) {

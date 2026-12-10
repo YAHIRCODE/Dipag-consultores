@@ -29,6 +29,7 @@ El administrador entra con usuario y contraseña. Técnico y supervisor entran p
 - La primera vez se pulsa **Registrar este equipo**; después, al abrir la app, entra directo y saluda.
 - Un equipo (IP) pertenece a un solo usuario. Para mostrar otro desde la misma computadora, el administrador usa **Usuarios y permisos > Liberar equipo**.
 - Tras **Cerrar sesión**, la pestaña no entra sola: muestra el saludo y el botón **Entrar**.
+- **Panel general:** solo lo ven administrador y supervisor (pastel por centro y últimos folios del día de todos). El técnico no lo tiene: entra a **Mi trabajo**, con solo sus folios (por terminar, finalizados y capturados hoy, y cuáles quedaron fuera de zona). En **Usuarios y permisos** la casilla Panel no se ofrece a técnicos.
 - Para desactivar el acceso por IP y volver a las contraseñas: `ACCESO_POR_IP=0 ./scripts/demo.sh`.
 
 ## 3. Guion de 10 minutos
@@ -38,11 +39,11 @@ Preparar dos pestañas: una con el técnico y otra con el administrador (cada pe
 **0:00 a 1:00 · Introducción.** Mostrar el menú lateral "DIPAG · Seguimiento". Explicar que el técnico captura el folio y el administrador revisa el seguimiento.
 
 **1:00 a 4:00 · Técnico (Tecnico Demo, T-001).** Antes de empezar, si el equipo está ligado a otro usuario, libéralo desde el administrador.
-1. En **Técnico / Supervisor**, registrar el equipo con `Tecnico Demo` y `T-001`.
-2. Ir a **Captura**. En "1 · Cadena de texto", pulsar **Cargar ejemplo**.
+1. En **Técnico / Supervisor**, registrar el equipo con `Tecnico Demo` y `T-001`. Al entrar aparece **Mi trabajo**: mostrar la lista "Por terminar" (del más antiguo al más reciente), las cifras y la marca de zona; un clic en una fila abre el folio.
+2. Pulsar **Capturar folio** (o ir a **Captura** en el menú). En "1 · Cadena de texto", pulsar **Cargar ejemplo**.
 3. Pulsar **Extraer datos**. Revisar "2 · Datos extraídos" y elegir la **Empresa** en el desplegable.
 4. En "3 · Campo de memoria", escribir el **Tipo de problema** (sugerencias: Sin servicio, Intermitencia, Cambio de equipo, Instalación), marcar una casilla y, si se quiere, la casilla "Se usó la app de geolocalización".
-5. Pulsar **Guardar folio**. La aplicación regresa a **Folios** (en el menú se llama "Mis folios").
+5. Pulsar **Guardar folio**. La aplicación regresa a **Folios** (el título de la pantalla es "Mis folios"); el folio nuevo también aparece en **Mi trabajo**.
 6. Explicar que la ubicación del técnico del ejemplo está a unos 1 km del domicilio, así que sale fuera de zona. El ejemplo usa el nombre y expediente del técnico que inició sesión.
 7. Abrir un folio con clic en la fila. Como dueño puede cambiar el **Estado** (En proceso, Finalizado, No terminado).
 

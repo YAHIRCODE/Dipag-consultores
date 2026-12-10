@@ -12,6 +12,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportesAvanzadosModule } from './reportes-avanzados/reportes-avanzados.module';
 import { TextoProcessorModule } from './texto-processor/texto-processor.module';
 import { ConfiguracionModule } from './configuracion/configuracion.module';
+import { DemoModule } from './demo/demo.module';
 
 @Module({
   imports: [
@@ -40,6 +41,9 @@ import { ConfiguracionModule } from './configuracion/configuracion.module';
         // '1' activa el acceso por IP para técnico y supervisor
         ACCESO_POR_IP: Joi.string().valid('0', '1').default('0'),
         DB_TIMEZONE: Joi.string().default('local'),
+        // '1' activa la demo pública: botones por rol sin contraseña y datos que se restauran
+        DEMO_PUBLICO: Joi.string().valid('0', '1').default('0'),
+        DEMO_RESTAURAR_MIN: Joi.number().integer().min(5).default(60),
       }),
     }),
     TypeOrmModule.forRootAsync({
@@ -60,6 +64,7 @@ import { ConfiguracionModule } from './configuracion/configuracion.module';
     ReportesAvanzadosModule,
     TextoProcessorModule,
     ConfiguracionModule,
+    DemoModule,
   ],
   controllers: [],
   providers: [],

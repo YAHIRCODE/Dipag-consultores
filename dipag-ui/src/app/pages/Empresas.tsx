@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_BASE } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { get, send } from '../api';
-import { Aviso, Tabla, Tarjeta, Titulo, useDatos } from '../ui';
+import { Aviso, Tabla, Tarjeta, Titulo, useDatos, type Avisar } from '../ui';
 import type { Empresa } from '../types';
 
 const CAMPOS = [
@@ -16,7 +16,9 @@ const CAMPOS = [
   ['direccion', 'Dirección', false],
 ] as const;
 
-function Formulario({ empresa, onClose, onGuardado }: { empresa: Empresa | null; onClose: () => void; onGuardado: () => void }) {
+const AVISO_DEMO = 'En la demo pública las empresas son de solo lectura.';
+
+function Formulario({ empresa, onClose, onGuardado, soloLectura }: { empresa: Empresa | null; onClose: () => void; onGuardado: () => void; soloLectura?: boolean }) {
   const [d, setD] = useState<Record<string, string>>(() => Object.fromEntries(CAMPOS.map(([k]) => [k, empresa?.[k] ?? ''])));
   const [activo, setActivo] = useState(empresa?.activo ?? true);
   const [error, setError] = useState<string | null>(null);
@@ -44,16 +46,20 @@ function Formulario({ empresa, onClose, onGuardado }: { empresa: Empresa | null;
           </FormField>
         ))}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Activa
+          <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Activa
         </label>
         <Aviso error={error} />
-        <Button variant="primary" type="submit">Guardar</Button>
+        {soloLectura && <p className="text-xs text-slate-600">{AVISO_DEMO}</p>}
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <Button onClick={onClose}>{soloLectura ? 'Cerrar' : 'Cancelar'}</Button>
+          <Button variant="primary" type="submit" disabled={soloLectura}>Guardar</Button>
+        </div>
       </form>
     </Modal>
   );
 }
 
-export function Empresas({ onAviso }: { onAviso: (m: string) => void }) {
+export function Empresas({ onAviso, soloLectura }: { onAviso: Avisar; soloLectura?: boolean }) {
   const { datos, error, recargar } = useDatos(() => get<Empresa[]>('/empresa/listar'));
   const [editando, setEditando] = useState<Empresa | 'nueva' | null>(null);
   return (
@@ -65,6 +71,7 @@ export function Empresas({ onAviso }: { onAviso: (m: string) => void }) {
       <Tarjeta>
         <Tabla
           columnas={['Empresa', 'Expediente', 'Contacto', 'Estatus', '']}
+          vacio="Aún no hay empresas."
           filas={datos?.map((x) => [
             x.nombre,
             x.expediente,
@@ -77,6 +84,7 @@ export function Empresas({ onAviso }: { onAviso: (m: string) => void }) {
       {editando && (
         <Formulario
           empresa={editando === 'nueva' ? null : editando}
+          soloLectura={soloLectura}
           onClose={() => setEditando(null)}
           onGuardado={() => { setEditando(null); onAviso('Empresa guardada.'); recargar(); }}
         />

@@ -26,6 +26,7 @@ async function bootstrap() {
       '/login-admin',
       '/login-supervisor',
       '/login-tecnico',
+      '/login-demo',
       '/acceso-ip/registrar',
     ],
     rateLimit({

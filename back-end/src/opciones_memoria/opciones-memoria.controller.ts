@@ -14,6 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { SinDemoGuard } from '../common/demo';
 import { OpcionMemoria } from './opcion-memoria.entity';
 import { ActualizarOpcionDto, CrearOpcionDto } from './dto';
 
@@ -32,6 +33,8 @@ export class OpcionesMemoriaController {
     return this.repo.find({ order: { descripcion: 'ASC' } });
   }
 
+  // En la demo pública no: el texto libre lo verían los demás visitantes
+  @UseGuards(SinDemoGuard)
   @Post()
   crear(@Body() body: CrearOpcionDto) {
     return this.repo.save({ descripcion: body.descripcion.trim() });

@@ -97,12 +97,13 @@ export function Captura({ perfil, onCreado }: { perfil: Perfil; onCreado: (mensa
             rows={10}
             value={texto}
             onChange={(e) => { setTexto(e.target.value); setDatos(null); }}
-            className="w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 font-mono text-xs leading-relaxed focus:border-solid focus:border-blue-600 focus:bg-white"
+            className="w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 font-mono text-xs leading-relaxed placeholder:text-slate-500 focus:border-solid focus:border-blue-600 focus:bg-white"
             placeholder="Expediente: …"
           />
           <div className="flex gap-2">
             <Button variant="primary" onClick={() => void procesar()} disabled={!texto.trim() || ocupado}><ClipboardPaste className="h-4 w-4" aria-hidden="true" />Extraer datos</Button>
-            <Button onClick={() => { setTexto(EJEMPLO(perfil)); setDatos(null); }}>Cargar ejemplo</Button>
+            {/* Solo en desarrollo: en producción generaría folios con datos inventados */}
+            {import.meta.env.DEV && <Button onClick={() => { setTexto(EJEMPLO(perfil)); setDatos(null); }}>Cargar ejemplo</Button>}
           </div>
         </div>
       </Tarjeta>
@@ -117,7 +118,7 @@ export function Captura({ perfil, onCreado }: { perfil: Perfil; onCreado: (mensa
           >
             <div className="space-y-4 p-5">
               {avisos.map((a) => (
-                <p key={a} className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <p key={a} className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />{a}
                 </p>
               ))}
@@ -144,7 +145,7 @@ export function Captura({ perfil, onCreado }: { perfil: Perfil; onCreado: (mensa
             </div>
           </Tarjeta>
 
-          <Tarjeta paso={3} titulo="Campo de memoria" ayuda="Marca lo que aplique y guarda el folio">
+          <Tarjeta paso={3} titulo="Cierre del servicio" ayuda="Tipo de problema, campo de memoria y uso de la app">
             <div className="space-y-4 p-5">
               <FormField id="problema" label="Tipo de problema *">
                 <input id="problema" required list="problemas" className={INPUT_BASE} value={problema} onChange={(e) => setProblema(e.target.value)} />
@@ -152,7 +153,9 @@ export function Captura({ perfil, onCreado }: { perfil: Perfil; onCreado: (mensa
                   {['Sin servicio', 'Intermitencia', 'Cambio de equipo', 'Instalación'].map((p) => <option key={p} value={p} />)}
                 </datalist>
               </FormField>
-              <div className="flex flex-wrap gap-2">
+              <div>
+                <p id="memoria-titulo" className="mb-1 text-xs font-semibold text-slate-700">Campo de memoria</p>
+                <div role="group" aria-labelledby="memoria-titulo" className="flex flex-wrap gap-2">
                 {catalogos.datos?.opciones.map((o) => (
                   <Chip
                     key={o.id}
@@ -161,8 +164,9 @@ export function Captura({ perfil, onCreado }: { perfil: Perfil; onCreado: (mensa
                     onClick={() => setMarcadas((m) => (m.includes(o.id) ? m.filter((x) => x !== o.id) : [...m, o.id]))}
                   />
                 ))}
+                </div>
               </div>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex min-h-6 items-center gap-2 text-sm">
                 <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={usoApp} onChange={(e) => setUsoApp(e.target.checked)} /> Se usó la app de geolocalización
               </label>
               <Button variant="primary" type="submit" disabled={ocupado}><Save className="h-4 w-4" aria-hidden="true" />Guardar folio</Button>
