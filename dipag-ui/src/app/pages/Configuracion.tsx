@@ -30,7 +30,7 @@ function Ajuste({ ruta, titulo, ayuda, max, onAviso }: { ruta: string; titulo: s
   );
 }
 
-export function Configuracion({ onAviso }: { onAviso: Avisar }) {
+export function Configuracion({ onAviso, demo }: { onAviso: Avisar; demo?: boolean }) {
   const { datos, error, recargar } = useDatos(() => get<Opcion[]>('/opciones-memoria'));
   const [nueva, setNueva] = useState('');
 
@@ -55,8 +55,9 @@ export function Configuracion({ onAviso }: { onAviso: Avisar }) {
           onSubmit={(e) => { e.preventDefault(); void cambiar(async () => { await send('POST', '/opciones-memoria', { descripcion: nueva }); setNueva(''); }); }}
           className="flex gap-2 p-5"
         >
-          <input aria-label="Nueva casilla" required placeholder="Nueva casilla…" className={INPUT_BASE} value={nueva} onChange={(e) => setNueva(e.target.value)} />
-          <Button variant="primary" type="submit">Agregar</Button>
+          {/* En la demo pública no se agregan casillas: el texto libre lo verían los demás visitantes */}
+          <input aria-label="Nueva casilla" required disabled={demo} placeholder={demo ? 'No disponible en la demo pública' : 'Nueva casilla…'} className={INPUT_BASE} value={nueva} onChange={(e) => setNueva(e.target.value)} />
+          <Button variant="primary" type="submit" disabled={demo}>Agregar</Button>
         </form>
         <Aviso error={error} onReintentar={recargar} />
         <Tabla

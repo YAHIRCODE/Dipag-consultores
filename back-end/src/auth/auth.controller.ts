@@ -14,6 +14,8 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegistrarEquipoDto } from './dto/registrar-equipo.dto';
 import { LoginTecnicoDto } from './dto/login-tecnico.dto';
+import { LoginDemoDto } from './dto/login-demo.dto';
+import { demoPublico } from '../common/demo';
 
 // Solo es fiable si la API sabe la IP real de cada equipo (ver README de la demo)
 const ipHabilitada = () => process.env.ACCESO_POR_IP === '1';
@@ -50,11 +52,21 @@ export class AuthController {
     return this.authService.loginsupervisor(body.username, body.password);
   }
 
+  // Demo pública: entra con la cuenta de prueba del rol elegido, sin contraseña
+  @Post('/login-demo')
+  async loginDemo(@Body() body: LoginDemoDto) {
+    if (!demoPublico()) throw new NotFoundException();
+    return this.authService.loginDemo(body.rol);
+  }
+
+  // El login la consulta al abrir: dice si hay acceso por IP y si hay demo pública
   @Post('/acceso-ip')
   async accesoPorIp(@Ip() ip: string) {
-    if (!ipHabilitada()) return { disponible: false };
+    const demo = demoPublico();
+    if (!ipHabilitada()) return { disponible: false, demo };
     return {
       disponible: true,
+      demo,
       ...(await this.authService.accesoPorIp(normalizarIp(ip))),
     };
   }

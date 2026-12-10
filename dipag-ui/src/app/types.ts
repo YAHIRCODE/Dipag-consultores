@@ -7,6 +7,8 @@ export interface Perfil {
   nombre: string;
   expediente: string | null;
   permisos: string[];
+  /** Sesión de la demo pública: usuarios y empresas quedan en solo lectura. */
+  demo?: boolean;
 }
 
 export interface Empresa {

@@ -87,6 +87,21 @@ export class UsuariosService {
   }
 
   /** Login correcto: reinicia los intentos y guarda la fecha del último acceso. */
+  /** Cuenta de la demo pública, por usuario o por expediente. */
+  findCuentaDemo(where: { username: string } | { expediente: string }) {
+    return this.usuarioRepo.findOne({ where });
+  }
+
+  /** Deja lista una cuenta de demo: activa, sin bloqueo ni intentos y con los permisos de su rol. */
+  async restaurarCuentaDemo(id: number) {
+    await this.usuarioRepo.update(id, {
+      activo: true,
+      bloqueado: false,
+      intentos_fallidos: 0,
+      permisos: null,
+    });
+  }
+
   async registrarAcceso(id: number) {
     await this.usuarioRepo.update(id, {
       intentos_fallidos: 0,

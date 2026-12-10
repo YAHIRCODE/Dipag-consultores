@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { FormField, INPUT_BASE } from '../../components/ui/FormField';
 import { send, token } from '../api';
-import { CuentasDemo, type CuentaDemo } from '../CuentasDemo';
+import { ProbarDemo } from '../ProbarDemo';
 import { Aviso, Segmentos } from '../ui';
 import { ROLES, type Rol } from '../types';
 
 interface Sesion { accessToken: string; mensaje: string }
-type AccesoIp = { disponible: boolean; registrado?: boolean } & Partial<Sesion>;
+type AccesoIp = { disponible: boolean; registrado?: boolean; demo?: boolean } & Partial<Sesion>;
 // 'equipo' = registro por IP; los demás son accesos con contraseña
 type Modo = 'equipo' | Rol;
 
@@ -24,7 +24,6 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const consultado = useRef(false);
-  const botonEntrar = useRef<HTMLButtonElement>(null);
 
   const entrar = (s: Sesion) => {
     sessionStorage.removeItem(SALIO);
@@ -74,17 +73,6 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
     setError(null);
   };
 
-  // Rellena el formulario con una cuenta de prueba; entrar sigue siendo decisión de la persona
-  const usarCuenta = (c: CuentaDemo) => {
-    setModo(c.rol);
-    setUsuario(c.usuario);
-    setExpediente(c.expediente ?? '');
-    setPassword(c.password);
-    setError(null);
-    // El foco pasa a "Entrar": con teclado basta Enter, y en móvil el formulario queda a la vista
-    setTimeout(() => botonEntrar.current?.focus(), 0);
-  };
-
   const conNombre = modo === 'equipo' || modo === 'tecnico';
   const reconocido = modo === 'equipo' && porIp?.registrado;
 
@@ -116,11 +104,13 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
       </div>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
+        {/* Demo pública: lo primero que ve quien llega desde el portafolio */}
+        {porIp?.demo && <ProbarDemo onEntrar={entrar} />}
         <div className="w-full max-w-sm space-y-5 rounded-2xl border border-slate-200/80 bg-white p-7 shadow-card">
           <div>
             <p className="mb-1 flex items-center gap-2 text-sm font-bold tracking-wide text-blue-700 lg:hidden"><MapPin className="h-4 w-4" aria-hidden="true" />DIPAG</p>
             <h1 className="text-xl font-bold tracking-tight">Bienvenido</h1>
-            <p className="text-sm text-slate-600">Identifícate para continuar</p>
+            <p className="text-sm text-slate-600">{porIp?.demo ? 'O entra con una cuenta propia' : 'Identifícate para continuar'}</p>
           </div>
           {!porIp ? (
             <p role="status" className="text-sm text-slate-600">Validando este equipo…</p>
@@ -155,7 +145,7 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
                       <input id="l-pass" required type="password" className={INPUT_BASE} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
                     </FormField>
                   )}
-                  <Button ref={botonEntrar} variant="primary" type="submit" disabled={enviando} className="w-full">
+                  <Button variant="primary" type="submit" disabled={enviando} className="w-full">
                     {modo === 'equipo' ? 'Registrar este equipo' : 'Entrar'}
                   </Button>
                 </form>
@@ -164,8 +154,6 @@ export function Login({ onEntrar }: { onEntrar: (mensaje: string) => void }) {
             </>
           )}
         </div>
-        {/* Con acceso por IP no hay pestañas con contraseña a las que llevar los datos */}
-        {porIp && !porIp.disponible && <CuentasDemo onUsar={usarCuenta} />}
       </main>
     </div>
   );

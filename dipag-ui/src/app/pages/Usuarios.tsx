@@ -17,7 +17,8 @@ const NO_APLICA: Record<Rol, { permisos: string[]; motivo: string }> = {
   admin: { permisos: [], motivo: '' },
 };
 
-function Formulario({ usuario, catalogo, empresas, onClose, onGuardado }: {
+function Formulario({ usuario, catalogo, empresas, onClose, onGuardado, soloLectura }: {
+  soloLectura?: boolean;
   usuario: Usuario | null;
   catalogo: Catalogo;
   empresas: Empresa[];
@@ -107,16 +108,20 @@ function Formulario({ usuario, catalogo, empresas, onClose, onGuardado }: {
           <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Acceso habilitado
         </label>
         <Aviso error={error} />
+        {soloLectura && <p className="text-xs text-slate-600">{AVISO_DEMO}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-          <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit">Guardar</Button>
+          <Button onClick={onClose}>{soloLectura ? 'Cerrar' : 'Cancelar'}</Button>
+          <Button variant="primary" type="submit" disabled={soloLectura}>Guardar</Button>
         </div>
       </form>
     </Modal>
   );
 }
 
-export function Usuarios({ onAviso }: { onAviso: Avisar }) {
+/** En la demo pública se ve todo, pero las cuentas no se pueden cambiar. */
+const AVISO_DEMO = 'En la demo pública los usuarios son de solo lectura: puedes ver los permisos, pero no guardar cambios.';
+
+export function Usuarios({ onAviso, soloLectura }: { onAviso: Avisar; soloLectura?: boolean }) {
   const { datos, error, recargar } = useDatos(async () => {
     const [usuarios, catalogo, empresas] = await Promise.all([get<Usuario[]>('/usuario'), get<Catalogo>('/permisos'), get<Empresa[]>('/empresa/listar')]);
     return { usuarios, catalogo, empresas };
@@ -160,8 +165,8 @@ export function Usuarios({ onAviso }: { onAviso: Avisar }) {
             <Badge tone={u.bloqueado ? 'rose' : u.activo ? 'emerald' : 'neutral'}>{u.bloqueado ? 'Bloqueado' : u.activo ? 'Activo' : 'Suspendido'}</Badge>,
             <div className="flex gap-1.5">
               <Button size="sm" onClick={() => setEditando(u)}>Editar</Button>
-              {u.ip && <Button size="sm" onClick={() => void liberar(u)}>Liberar equipo</Button>}
-              {u.bloqueado && <Button size="sm" onClick={() => void desbloquear(u)}>Desbloquear</Button>}
+              {u.ip && <Button size="sm" disabled={soloLectura} title={soloLectura ? AVISO_DEMO : undefined} onClick={() => void liberar(u)}>Liberar equipo</Button>}
+              {u.bloqueado && <Button size="sm" disabled={soloLectura} title={soloLectura ? AVISO_DEMO : undefined} onClick={() => void desbloquear(u)}>Desbloquear</Button>}
             </div>,
           ]) ?? null}
         />
@@ -171,6 +176,7 @@ export function Usuarios({ onAviso }: { onAviso: Avisar }) {
           usuario={editando === 'nuevo' ? null : editando}
           catalogo={datos.catalogo}
           empresas={datos.empresas}
+          soloLectura={soloLectura}
           onClose={() => setEditando(null)}
           onGuardado={(n) => { setEditando(null); onAviso(`Usuario ${n} guardado.`); recargar(); }}
         />

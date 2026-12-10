@@ -2,6 +2,7 @@
 import {
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { UsuariosService } from '../usuarios/usuarios.service';
@@ -9,6 +10,11 @@ import { JwtService } from '@nestjs/jwt'; // Importa el servicio JWT
 import * as bcrypt from 'bcrypt';
 import { Usuario } from '../usuarios/usuario.entity';
 import { permisosEfectivos } from '../common/permisos';
+import {
+  CUENTAS_DEMO,
+  DURACION_SESION_DEMO,
+  type RolDemo,
+} from '../common/demo';
 
 const MAX_INTENTOS_FALLIDOS = 5;
 
@@ -49,6 +55,36 @@ export class AuthService {
       accessToken: this.firmarToken(user!),
       mensaje: this.mensajeBienvenida('supervisor', user!),
       permisos: permisosEfectivos(user!.rol, user!.permisos),
+    };
+  }
+
+  /**
+   * Demo pública: entra sin contraseña con la cuenta de prueba del rol.
+   * El token lleva demo: true, que deja en solo lectura usuarios y empresas.
+   */
+  async loginDemo(rol: RolDemo) {
+    const user = await this.usuariosService.findCuentaDemo(CUENTAS_DEMO[rol]);
+    if (!user || user.rol !== rol) {
+      throw new NotFoundException(
+        'La cuenta de demostración no está disponible',
+      );
+    }
+    // Un visitante no puede dejar la demo inservible: la cuenta se restaura al entrar
+    await this.usuariosService.restaurarCuentaDemo(user.id_usuario);
+    await this.usuariosService.registrarAcceso(user.id_usuario);
+    const nombreRol = rol === 'tecnico' ? 'técnico' : rol;
+    return {
+      accessToken: this.jwtService.sign(
+        {
+          sub: user.id_usuario,
+          nombre: user.nombre,
+          rol: user.rol,
+          demo: true,
+        },
+        { expiresIn: DURACION_SESION_DEMO },
+      ),
+      mensaje: this.mensajeBienvenida(nombreRol, user),
+      permisos: permisosEfectivos(user.rol, null),
     };
   }
 

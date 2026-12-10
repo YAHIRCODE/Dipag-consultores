@@ -1,4 +1,4 @@
-import { Building2, ClipboardPaste, FileStack, LayoutDashboard, ListChecks, LogOut, MapPin, Network, Settings, UserCog, type LucideIcon } from 'lucide-react';
+import { Building2, ClipboardPaste, FileStack, FlaskConical, LayoutDashboard, ListChecks, LogOut, MapPin, Network, Repeat, Settings, UserCog, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Toast, type Tono } from '../components/ui/Toast';
 import { definirAlExpirar, get, token } from './api';
@@ -127,6 +127,15 @@ export default function App() {
       </aside>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        {perfil.demo && (
+          <div role="note" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950 sm:px-8">
+            <FlaskConical className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <p className="min-w-0 flex-1"><span className="font-semibold">Demo con datos de prueba.</span> Estás como {ROLES[perfil.rol].toLowerCase()}; los cambios se restauran solos.</p>
+            <button type="button" onClick={cerrarSesion} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-950 transition-colors hover:bg-amber-100 motion-safe:active:scale-[0.97]">
+              <Repeat className="h-3.5 w-3.5" aria-hidden="true" /> Cambiar de rol
+            </button>
+          </div>
+        )}
         <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-8">
           {!actual && <p className="text-sm text-slate-600">Tu usuario no tiene permisos asignados. Pide acceso al administrador.</p>}
           <Suspense fallback={<Cargando />}>
@@ -148,9 +157,9 @@ export default function App() {
             {actual === 'captura' && <Captura perfil={perfil} onCreado={(m) => { avisar(m); ir('folios'); }} />}
             {actual === 'folios' && <Folios perfil={perfil} onAviso={avisar} abrirId={folioAbierto} />}
             {actual === 'reportes' && <Reportes perfil={perfil} centroInicial={centro} onAviso={avisar} />}
-            {actual === 'usuarios' && <Usuarios onAviso={avisar} />}
-            {actual === 'empresas' && <Empresas onAviso={avisar} />}
-            {actual === 'configuracion' && <Configuracion onAviso={avisar} />}
+            {actual === 'usuarios' && <Usuarios onAviso={avisar} soloLectura={perfil.demo} />}
+            {actual === 'empresas' && <Empresas onAviso={avisar} soloLectura={perfil.demo} />}
+            {actual === 'configuracion' && <Configuracion onAviso={avisar} demo={perfil.demo} />}
           </Suspense>
         </div>
       </main>

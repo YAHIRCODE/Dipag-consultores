@@ -16,7 +16,9 @@ const CAMPOS = [
   ['direccion', 'Dirección', false],
 ] as const;
 
-function Formulario({ empresa, onClose, onGuardado }: { empresa: Empresa | null; onClose: () => void; onGuardado: () => void }) {
+const AVISO_DEMO = 'En la demo pública las empresas son de solo lectura.';
+
+function Formulario({ empresa, onClose, onGuardado, soloLectura }: { empresa: Empresa | null; onClose: () => void; onGuardado: () => void; soloLectura?: boolean }) {
   const [d, setD] = useState<Record<string, string>>(() => Object.fromEntries(CAMPOS.map(([k]) => [k, empresa?.[k] ?? ''])));
   const [activo, setActivo] = useState(empresa?.activo ?? true);
   const [error, setError] = useState<string | null>(null);
@@ -47,16 +49,17 @@ function Formulario({ empresa, onClose, onGuardado }: { empresa: Empresa | null;
           <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Activa
         </label>
         <Aviso error={error} />
+        {soloLectura && <p className="text-xs text-slate-600">{AVISO_DEMO}</p>}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-          <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit">Guardar</Button>
+          <Button onClick={onClose}>{soloLectura ? 'Cerrar' : 'Cancelar'}</Button>
+          <Button variant="primary" type="submit" disabled={soloLectura}>Guardar</Button>
         </div>
       </form>
     </Modal>
   );
 }
 
-export function Empresas({ onAviso }: { onAviso: Avisar }) {
+export function Empresas({ onAviso, soloLectura }: { onAviso: Avisar; soloLectura?: boolean }) {
   const { datos, error, recargar } = useDatos(() => get<Empresa[]>('/empresa/listar'));
   const [editando, setEditando] = useState<Empresa | 'nueva' | null>(null);
   return (
@@ -81,6 +84,7 @@ export function Empresas({ onAviso }: { onAviso: Avisar }) {
       {editando && (
         <Formulario
           empresa={editando === 'nueva' ? null : editando}
+          soloLectura={soloLectura}
           onClose={() => setEditando(null)}
           onGuardado={() => { setEditando(null); onAviso('Empresa guardada.'); recargar(); }}
         />
